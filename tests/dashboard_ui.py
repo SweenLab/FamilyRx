@@ -23,7 +23,7 @@ with sync_playwright() as driver:
         dashboard.get_by_role("button", name=action, exact=True).click()
         dashboard.get_by_label(field,exact=True).fill("Dashboard fixture")
         dashboard.get_by_role("button", name="Save entry").click()
-        expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
+        expect(dashboard.locator("strong").filter(has_text="Dashboard fixture")).to_be_visible()
         expect(dashboard.get_by_role("button",name="Back to dashboard")).to_have_count(0)
         nav.get_by_role("button",name="Overview",exact=True).click()
     for section_name, field, person in [("Care providers","Provider name","Dr Synthetic"),("Pharmacies","Pharmacy name","Fixture Pharmacy")]:
@@ -92,7 +92,7 @@ with sync_playwright() as driver:
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     dashboard.get_by_role("button",name="Sections",exact=True).click()
     nav.get_by_role("button",name="Medications",exact=True).click()
-    expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
+    expect(dashboard.locator("strong").filter(has_text="Dashboard fixture")).to_be_visible()
     title = dashboard.get_by_role("heading",name="Medications",exact=True).bounding_box()
     button = dashboard.get_by_role("button",name="Add medication",exact=True).bounding_box()
     assert button["x"] >= title["x"] + title["width"]
