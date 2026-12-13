@@ -2,6 +2,8 @@
 
 **v1.1.0** is a runnable test release for Linux amd64. It supports first-admin setup, linked-login landing pages, admin settings, per-profile access and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
 
+Stable releases publish both a version tag and `latest`. With `latest` in Compose, run `docker compose pull && docker compose up -d` to install a new release.
+
 ## Quick start on the LXC
 
 Use an amd64 Linux LXC with Docker and Compose installed. Run the following inside the LXC:
@@ -16,7 +18,7 @@ Save this file as `docker-compose.yml`:
 ```yaml
 services:
   familyrx:
-    image: ghcr.io/sweenlab/familyrx:v1.1.0
+    image: ghcr.io/sweenlab/familyrx:latest
     restart: unless-stopped
     ports:
       - "8080:8080"
