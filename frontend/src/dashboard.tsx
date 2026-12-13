@@ -27,7 +27,7 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
   return <div><label>{label}<input value={value} required={required} maxLength={500} autoComplete="off" onChange={e=>{onChange(e.target.value);setSearch(true);}}/></label>
     {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label}{kind!=='rxnorm'&&' · '+m.code}</button></li>)}</ul>}</div>;
 }
-function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
+function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[];section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??(!row&&section.key==='medications'&&k==='status'?'Active':''))])));
   const [formOptions,setFormOptions]=useState<FormOption[]>([]);
@@ -70,7 +70,17 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='timing'&&section.key==='medications'?<fieldset key={k} className="timing-options">
+    {orderedFields.map(([k,title])=>(k==='prescriber'||k==='pharmacy')&&section.key==='medications'?<div key={k}>
+      <label htmlFor={'medication-'+k}>{title}</label>
+      <select id={'medication-'+k} value={fields[k]} onChange={e=>update(k,e.target.value)}>
+        <option value="">Choose {k==='prescriber'?'a prescriber':'a pharmacy'} (optional)</option>
+        {fields[k]&&!sections.find(s=>s.key===(k==='prescriber'?'providers':'pharmacies'))?.items.some(r=>r.label===fields[k])&&
+          <option value={fields[k]}>{fields[k]} (previously recorded)</option>}
+        {Array.from(new Set(sections.find(s=>s.key===(k==='prescriber'?'providers':'pharmacies'))?.items.map(r=>r.label)??[])).map(name=>
+          <option key={name} value={name}>{name}</option>)}
+      </select>
+      <small>Add choices in this profile’s {k==='prescriber'?'Care providers':'Pharmacies'} section.</small>
+    </div>:k==='timing'&&section.key==='medications'?<fieldset key={k} className="timing-options">
       <legend>When to take (select all that apply)</legend>
       {['Morning','Noon','Afternoon','Evening','Bedtime','Before meals','With meals','After meals','On an empty stomach'].map(value=>{
         const selected=fields.timing?fields.timing.split('; '):[];
@@ -238,7 +248,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
           <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{r[f]}</dd></div>)}</dl>
           {writable&&<button className="secondary" onClick={()=>{setNotice('');setView({key:section.key,mode:'edit',row:r});}}>Edit entry</button>}
         </li>)}</ul>}</>:
-        <Editor key={section.key+':'+view.row?.id} section={section} options={data.options} row={view.row}
+        <Editor key={section.key+':'+view.row?.id} section={section} options={data.options} sections={data.sections} row={view.row}
           cancel={()=>setView(null)} onSave={async payload=>{
             await api(path+'/'+section.key,payload);
             setData(await api(path));setNotice('Entry saved.');setView({key:section.key,mode:'list'});

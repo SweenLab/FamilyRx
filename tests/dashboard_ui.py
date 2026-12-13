@@ -26,6 +26,13 @@ with sync_playwright() as driver:
         expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
         expect(dashboard.get_by_role("button",name="Back to dashboard")).to_have_count(0)
         nav.get_by_role("button",name="Overview",exact=True).click()
+    for section_name, field, person in [("Care providers","Provider name","Dr Synthetic"),("Pharmacies","Pharmacy name","Fixture Pharmacy")]:
+        nav.get_by_role("button",name=section_name,exact=True).click()
+        dashboard.get_by_role("button",name="Add provider" if section_name=="Care providers" else "Add pharmacy",exact=True).click()
+        dashboard.get_by_label(field,exact=True).fill(person)
+        dashboard.get_by_role("button",name="Save entry").click()
+        expect(dashboard.get_by_text(person,exact=True)).to_be_visible()
+    nav.get_by_role("button",name="Overview",exact=True).click()
     dashboard.get_by_role("button", name="Add medication", exact=True).click()
     with page.expect_response(lambda r: r.url.endswith("/catalogs/rxnorm/search")) as lookup:
         dashboard.get_by_label("Medication name", exact=True).fill("metoprolol suc")
@@ -53,6 +60,8 @@ with sync_playwright() as driver:
     route = dashboard.get_by_label("Route",exact=True)
     expect(route).to_have_value("")
     route.select_option("Oral")
+    dashboard.get_by_label("Prescriber",exact=True).select_option("Dr Synthetic")
+    dashboard.get_by_label("Pharmacy",exact=True).select_option("Fixture Pharmacy")
     dashboard.get_by_label("Morning",exact=True).check()
     dashboard.get_by_label("Evening",exact=True).check()
     dashboard.get_by_label("With meals",exact=True).check()
@@ -68,6 +77,8 @@ with sync_playwright() as driver:
     assert save.value.post_data_json["fields"]["form"] == "Tablet"
     assert save.value.post_data_json["fields"]["dose"] == "1/2"
     assert save.value.post_data_json["fields"]["route"] == "Oral"
+    assert save.value.post_data_json["fields"]["prescriber"] == "Dr Synthetic"
+    assert save.value.post_data_json["fields"]["pharmacy"] == "Fixture Pharmacy"
     assert save.value.post_data_json["fields"]["status"] == "Active"
     assert save.value.post_data_json["fields"]["timing"] == "Morning; Evening; With meals"
     assert save.value.post_data_json["fields"]["frequency"] == "Every other morning"
