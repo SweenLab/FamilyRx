@@ -1,5 +1,6 @@
 name: Build, test and publish FamilyRx
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 permissions:
@@ -7,11 +8,15 @@ permissions:
   packages: write
 jobs:
   publish:
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v1.0.0' || github.ref_name }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - name: Build Linux amd64 image
-        run: docker build --label org.opencontainers.image.source=https://github.com/SweenLab/FamilyRx --label org.opencontainers.image.version="$GITHUB_REF_NAME" -t "ghcr.io/sweenlab/familyrx:$GITHUB_REF_NAME" .
+        run: docker build --label org.opencontainers.image.source=https://github.com/SweenLab/FamilyRx --label org.opencontainers.image.version="$RELEASE_TAG" -t "ghcr.io/sweenlab/familyrx:$RELEASE_TAG" .
       - name: Test bootstrap, authorization and persistence across container replacement
         env:
           FAMILYRX_SETUP_KEY: synthetic-only
@@ -30,4 +35,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "ghcr.io/sweenlab/familyrx:$GITHUB_REF_NAME"
+          docker push "ghcr.io/sweenlab/familyrx:$RELEASE_TAG"
