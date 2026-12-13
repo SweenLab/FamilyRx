@@ -50,6 +50,11 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
   const [customDose,setCustomDose]=useState(Boolean(row?.dose&&!doseChoices.includes(String(row.dose))));
   const orderedFields=Object.entries(section.fields);
   if(section.key==='medications'){
+    const timingIndex=orderedFields.findIndex(([key])=>key==='timing');
+    if(timingIndex>=0){
+      const [timingField]=orderedFields.splice(timingIndex,1);
+      orderedFields.splice(orderedFields.findIndex(([key])=>key==='frequency')+1,0,timingField);
+    }
     const formIndex=orderedFields.findIndex(([key])=>key==='form');
     const [formField]=orderedFields.splice(formIndex,1);
     orderedFields.splice(orderedFields.findIndex(([key])=>key==='dose')+1,0,formField);
@@ -65,7 +70,15 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='frequency'&&section.key==='medications'?<div key={k}>
+    {orderedFields.map(([k,title])=>k==='timing'&&section.key==='medications'?<fieldset key={k} className="timing-options">
+      <legend>When to take (select all that apply)</legend>
+      {['Morning','Noon','Afternoon','Evening','Bedtime','Before meals','With meals','After meals','On an empty stomach'].map(value=>{
+        const selected=fields.timing?fields.timing.split('; '):[];
+        return <label key={value}><input type="checkbox" checked={selected.includes(value)} onChange={e=>{
+          update('timing',(e.target.checked?[...selected,value]:selected.filter(v=>v!==value)).join('; '));
+        }}/>{value}</label>;
+      })}
+    </fieldset>:k==='frequency'&&section.key==='medications'?<div key={k}>
       <label htmlFor="medication-frequency">Frequency</label>
       <select id="medication-frequency" value={customFrequency?'custom':fields.frequency} onChange={e=>{
         const value=e.target.value;setCustomFrequency(value==='custom');update('frequency',value==='custom'?'':value);

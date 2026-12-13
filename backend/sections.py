@@ -1,6 +1,6 @@
 """Stable v1 dashboard section and field identifiers; values are user-entered."""
 SECTIONS = {
-    "medications": ("Medications","Medication name",{"strength":"Strength","form":"Formulation","dose":"Prescribed dose","route":"Route","frequency":"Frequency","sig":"Full prescription instructions","indication":"Indication","prescriber":"Prescriber","pharmacy":"Pharmacy","status":"Medication status","hold":"Hold date and reason","ndc":"Package NDC"}),
+    "medications": ("Medications","Medication name",{"strength":"Strength","form":"Formulation","dose":"Prescribed dose","route":"Route","frequency":"Frequency","sig":"Full prescription instructions","indication":"Indication","prescriber":"Prescriber","pharmacy":"Pharmacy","status":"Medication status","hold":"Hold date and reason","ndc":"Package NDC","timing":"When to take"}),
     "conditions": ("Conditions","Condition name",{"status":"Condition status","onset":"Onset","provider":"Managing provider","notes":"Notes"}),
     "allergies": ("Allergies and intolerances","Substance",{"classification":"Classification","reaction":"Reaction","severity":"Severity","status":"Allergy status","notes":"Notes"}),
     "precautions": ("Critical precautions","Precaution",{"details":"Details"}),

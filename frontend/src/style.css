@@ -59,3 +59,7 @@ main:has(.medical-dashboard)>section:first-of-type form{flex-basis:100%}
 
 .section-title-row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .section-title-row h3,.section-title-row button{margin:0}
+
+.timing-options{display:flex;flex-wrap:wrap;gap:.6rem 1.3rem;border-radius:.4rem}
+.timing-options label{display:flex;align-items:center;gap:.45rem}
+.timing-options input{width:1rem;height:1rem;margin:0;accent-color:#f97316}
