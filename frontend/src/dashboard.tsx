@@ -109,7 +109,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
         const selected=e.target.checked?[...selectedIndications,value]:selectedIndications.filter(v=>v!==value);
         update('indication',selected.length>1?JSON.stringify(selected):selected[0]??'');
       }}/>{value}{!conditionNames.includes(value)&&' (previously recorded)'}</label>)}
-      <small>{conditionNames.length?'Choose one or more conditions.':'No conditions added yet.'} Add choices in this profile’s Conditions section.</small>
+      <small>{conditionNames.length?'Choose one or more conditions.':'No conditions added yet.'} Add choices in this profile’s Medical conditions section.</small>
     </fieldset>:profileChoices[k]?<div key={k}>
       <label htmlFor={'medication-'+k}>{title}</label>
       <select id={'medication-'+k} value={fields[k]} onChange={e=>update(k,e.target.value)}>
@@ -185,7 +185,7 @@ const sectionsUI: Record<string, [string, string]> = {
   medications: ['medication', 'Medical information'],
   conditions: ['condition', 'Medical information'],
   allergies: ['allergy or intolerance', 'Medical information'],
-  history: ['medical event', 'Medical information'],
+  history: ['procedure', 'Medical information'],
   devices: ['device', 'Medical information'],
   accessibility: ['accessibility need', 'Medical information'],
   providers: ['provider', 'Care team and contacts'],

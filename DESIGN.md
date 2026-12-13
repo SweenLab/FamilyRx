@@ -64,3 +64,7 @@ Remove Status from allergy/intolerance add and edit forms, record details, and o
 ## Critical precautions removal — approved update
 
 Remove the Critical precautions section from profile navigation and the overview. Existing stored entries remain intact; this interface change does not delete medical records or alter other sections. Acceptance: navigation has 14 buttons including Overview, overview has four panels, and neither exposes Critical precautions.
+
+## Section names — approved update
+
+Rename Conditions to Medical conditions and Medical and surgical history to Surgical history throughout navigation and section headings. Surgical history uses Add/Edit procedure and a Procedure name field. Existing records and storage identifiers remain intact. Medication indication guidance refers to Medical conditions.

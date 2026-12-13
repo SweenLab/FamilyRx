@@ -1,10 +1,10 @@
 """Stable v1 dashboard section and field identifiers; values are user-entered."""
 SECTIONS = {
     "medications": ("Medications","Medication name",{"strength":"Strength","form":"Formulation","dose":"Prescribed dose","route":"Route","frequency":"Frequency","sig":"Full prescription instructions","indication":"Indication","prescriber":"Prescriber","pharmacy":"Pharmacy","status":"Medication status","hold":"Hold date and reason","ndc":"Package NDC","timing":"When to take"}),
-    "conditions": ("Conditions","Condition name",{"status":"Condition status","onset":"Onset","provider":"Managing provider","notes":"Notes"}),
+    "conditions": ("Medical conditions","Condition name",{"status":"Condition status","onset":"Onset","provider":"Managing provider","notes":"Notes"}),
     "allergies": ("Allergies and intolerances","Allergen",{"classification":"Classification","reaction":"Reaction","severity":"Severity","status":"Status","notes":"Notes"}),
     "precautions": ("Critical precautions","Precaution",{"details":"Details"}),
-    "history": ("Medical and surgical history","Event or procedure",{"when_recorded":"Event date","provider":"Provider","details":"Details"}),
+    "history": ("Surgical history","Procedure",{"when_recorded":"Event date","provider":"Provider","details":"Details"}),
     "devices": ("Devices and implants","Device",{"model":"Model","placed":"Placement date","details":"Details"}),
     "accessibility": ("Accessibility and communication","Need or accommodation",{"details":"Details"}),
     "providers": ("Care providers","Provider name",{"specialty":"Specialty","phone":"Phone","address":"Address","notes":"Profile notes"}),

@@ -42,7 +42,7 @@ with sync_playwright() as driver:
         dashboard.get_by_label(field,exact=True).fill(person)
         dashboard.get_by_role("button",name="Save entry").click()
         expect(dashboard.get_by_text(person,exact=True)).to_be_visible()
-    nav.get_by_role("button",name="Conditions",exact=True).click()
+    nav.get_by_role("button",name="Medical conditions",exact=True).click()
     dashboard.get_by_role("button",name="Add condition",exact=True).click()
     dashboard.get_by_label("Condition name",exact=True).fill("Managed condition fixture")
     expect(dashboard.get_by_label("Condition status",exact=True)).to_have_value("Active")
