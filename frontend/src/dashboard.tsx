@@ -17,8 +17,10 @@ export function CatalogSettings(){
   return <section><h2>Reference catalogs</h2>{Object.entries(sources).map(([k,v])=><p key={k}>{sourceNames[k]} · {v.state} · {v.count.toLocaleString()} entries</p>)}
     <button onClick={async()=>{try{await api('admin/catalogs/refresh',{});setNotice('Refresh requested.');}catch(e){setNotice((e as Error).message);}}}>Refresh catalogs</button><p role="status">{notice}</p></section>;
 }
-function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;value:string;onChange:(v:string)=>void;onPick:(v:{code:string;label:string})=>void;label:string;required?:boolean}){
-  const [matches,setMatches]=useState<{code:string;label:string}[]>([]),[search,setSearch]=useState(false);
+type FormOption={label:string;code:string};
+type Suggestion=FormOption & {forms?:FormOption[]};
+function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;value:string;onChange:(v:string)=>void;onPick:(v:Suggestion)=>void;label:string;required?:boolean}){
+  const [matches,setMatches]=useState<Suggestion[]>([]),[search,setSearch]=useState(false);
   useEffect(()=>{let live=true;setMatches([]);if(!search||value.trim().length<2)return;
     const timer=setTimeout(()=>{api('catalogs/'+kind+'/search',{query:value.slice(0,120)}).then(r=>{if(live)setMatches(r);}).catch(()=>{});},180);
     return()=>{live=false;clearTimeout(timer);};},[value,kind,search]);
@@ -28,14 +30,38 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
 function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??'')])));
+  const [formOptions,setFormOptions]=useState<FormOption[]>([]);
+  const [customForm,setCustomForm]=useState(false);
+  useEffect(()=>{
+    if(section.key!=='medications'||!row)return;
+    let live=true;
+    const matchQuery=row.label.replace(/\((\d+) hr\)/ig,'$1 hr');
+    api('catalogs/rxnorm/search',{query:matchQuery.slice(0,120)}).then((matches:Suggestion[])=>{
+      const forms=matches.find(m=>m.label===row.label)?.forms;
+      if(live&&forms){setFormOptions(forms);setCustomForm(Boolean(row.form&&!forms.some(f=>f.label===row.form)));}
+    }).catch(()=>{});
+    return()=>{live=false;};
+  },[row,section.key]);
   const update=(k:string,v:string)=>setFields(f=>({...f,[k]:v}));
   const catalog=section.key==='medications'?'rxnorm':section.key==='conditions'?'icd10cm':'';
   const sources=useSources();
   return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await onSave({label,catalog_code:code,fields,id:row?.id,version:row?.version});}catch(err){setError((err as Error).message);}finally{setBusy(false);}}}>
-    {catalog?<><Lookup required kind={catalog} label={section.label} value={label} onChange={v=>{setLabel(v);setCode('');}} onPick={m=>{setLabel(m.label);setCode(m.code);}}/>
+    {catalog?<><Lookup required kind={catalog} label={section.label} value={label} onChange={v=>{setLabel(v);setCode('');if(formOptions.length){update('form','');setFormOptions([]);setCustomForm(false);}}} onPick={m=>{
+        setLabel(m.label);setCode(m.code);setFormOptions(m.forms??[]);setCustomForm(false);
+        if(catalog==='rxnorm')update('form','');
+      }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {Object.entries(section.fields).map(([k,title])=>k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
+    {Object.entries(section.fields).map(([k,title])=>k==='form'&&formOptions.length>0?<div key={k}>
+      <label>Form<select value={customForm?'other':fields.form} onChange={e=>{
+        const value=e.target.value;setCustomForm(value==='other');update('form',value==='other'?'':value);
+        const exact=formOptions.filter(f=>f.label===value);
+        setCode(exact.length===1?exact[0].code:'');
+      }}><option value="">Choose a form (optional)</option>
+        {Array.from(new Set(formOptions.map(f=>f.label))).sort().map(f=><option key={f}>{f}</option>)}
+        <option value="other">Other form</option></select></label>
+      {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>update('form',e.target.value)}/></label>}
+    </div>:k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
       <label key={k}>{title}{options[title]?<select value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">Unspecified</option>{options[title].map(v=><option key={v}>{v}</option>)}</select>:
         <input maxLength={8000} value={fields[k]} onChange={e=>update(k,e.target.value)}/>}</label>)}
     {error&&<p role="alert">{error}</p>}<div><button disabled={busy}>Save entry</button><button className="secondary" type="button" onClick={cancel}>Cancel</button></div>

@@ -105,7 +105,7 @@ def status():
 ORAL_SOLID = re.compile(
     r"(?:(?P<hours>[0-9]+) HR )?(?P<drug>[A-Za-z][A-Za-z -]*?) "
     r"(?P<strength>[0-9]+(?:[.][0-9]+)? (?:MG|MCG|GM)) "
-    r"(?:(?P<release>Extended Release|Delayed Release) )?Oral (?:Tablet|Capsule)"
+    r"(?:(?P<release>Extended Release|Delayed Release) )?Oral (?P<form>Tablet|Capsule)"
     r"(?: (?P<brand>\[[^\]]+\]))?", re.I)
 
 def oral_label(label):
@@ -127,16 +127,18 @@ def search(kind,query):
         return []
     match=" AND ".join('"'+term+'"*' for term in tokens)
     with contextlib.closing(sqlite3.connect(path)) as db:
-        results=[]
-        seen=set()
+        results={}
         for code,label in db.execute("SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 160",(match,)):
-            simple=oral_label(label) if kind=="rxnorm" else None
+            parsed=ORAL_SOLID.fullmatch(label) if kind=="rxnorm" else None
+            simple=oral_label(label) if parsed else None
             identity=("group",simple.casefold()) if simple else ("code",code)
-            if identity in seen:
-                continue
-            seen.add(identity)
-            # An ingredient/strength selection does not identify one exact dosage form.
-            results.append({"code":"" if simple else code,"label":simple or label})
-            if len(results)==12:
-                break
-        return results
+            if identity not in results:
+                if len(results)>=12:
+                    continue
+                results[identity]={"code":"" if simple else code,"label":simple or label}
+            if parsed:
+                form=parsed["form"].capitalize()
+                forms=results[identity].setdefault("forms",[])
+                if not any(item["code"]==code for item in forms):
+                    forms.append({"label":form,"code":code})
+        return list(results.values())
