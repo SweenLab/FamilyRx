@@ -17,7 +17,7 @@ export function CatalogSettings(){
   return <section><h2>Reference catalogs</h2>{Object.entries(sources).map(([k,v])=><p key={k}>{sourceNames[k]} · {v.state} · {v.count.toLocaleString()} entries</p>)}
     <button onClick={async()=>{try{await api('admin/catalogs/refresh',{});setNotice('Refresh requested.');}catch(e){setNotice((e as Error).message);}}}>Refresh catalogs</button><p role="status">{notice}</p></section>;
 }
-type FormOption={label:string;code:string};
+type FormOption={label:string;code:string;strength?:string};
 type Suggestion=FormOption & {forms?:FormOption[]};
 function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;value:string;onChange:(v:string)=>void;onPick:(v:Suggestion)=>void;label:string;required?:boolean}){
   const [matches,setMatches]=useState<Suggestion[]>([]),[search,setSearch]=useState(false);
@@ -42,23 +42,30 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
     }).catch(()=>{});
     return()=>{live=false;};
   },[row,section.key]);
+  const matchingForms=formOptions.filter(f=>!f.strength||f.strength===fields.strength);
   const update=(k:string,v:string)=>setFields(f=>({...f,[k]:v}));
   const catalog=section.key==='medications'?'rxnorm':section.key==='conditions'?'icd10cm':'';
   const sources=useSources();
   return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await onSave({label,catalog_code:code,fields,id:row?.id,version:row?.version});}catch(err){setError((err as Error).message);}finally{setBusy(false);}}}>
     {catalog?<><Lookup required kind={catalog} label={section.label} value={label} onChange={v=>{setLabel(v);setCode('');if(formOptions.length){update('form','');setFormOptions([]);setCustomForm(false);}}} onPick={m=>{
         setLabel(m.label);setCode(m.code);setFormOptions(m.forms??[]);setCustomForm(false);
-        if(catalog==='rxnorm')update('form','');
+        if(catalog==='rxnorm')setFields(f=>({...f,form:'',strength:''}));
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {Object.entries(section.fields).map(([k,title])=>k==='form'&&formOptions.length>0?<div key={k}>
+    {Object.entries(section.fields).map(([k,title])=>k==='strength'&&section.key==='medications'?<div key={k}>
+      <label htmlFor="medication-strength">Strength / dose</label>
+      <input id="medication-strength" list="medication-strengths" value={fields.strength} maxLength={8000} placeholder="Select a strength or type your own" onChange={e=>{
+        update('strength',e.target.value);update('form','');setCode('');setCustomForm(false);
+      }}/>
+      <datalist id="medication-strengths">{Array.from(new Set(formOptions.map(f=>f.strength).filter(Boolean))).map(value=><option key={value} value={value}/>)}</datalist>
+    </div>:k==='form'&&matchingForms.length>0?<div key={k}>
       <label htmlFor="medication-form">Form</label><select id="medication-form" value={customForm?'other':fields.form} onChange={e=>{
         const value=e.target.value;setCustomForm(value==='other');update('form',value==='other'?'':value);
-        const exact=formOptions.filter(f=>f.label===value);
+        const exact=matchingForms.filter(f=>f.label===value);
         setCode(exact.length===1?exact[0].code:'');
       }}><option value="">Choose a form (optional)</option>
-        {Array.from(new Set(formOptions.map(f=>f.label))).sort().map(f=><option key={f}>{f}</option>)}
+        {Array.from(new Set(matchingForms.map(f=>f.label))).sort().map(f=><option key={f}>{f}</option>)}
         <option value="other">Other form</option></select>
       {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>update('form',e.target.value)}/></label>}
     </div>:k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:

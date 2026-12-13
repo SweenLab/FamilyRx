@@ -115,7 +115,7 @@ def oral_label(label):
     release={"extended release":" ER","delayed release":" DR"}.get((m["release"] or "").lower(),"")
     duration=f' ({m["hours"]} hr)' if m["hours"] else ""
     brand=" "+m["brand"] if m["brand"] else ""
-    return f'{m["drug"]}{release} {m["strength"].lower()}{duration}{brand}'
+    return f'{m["drug"]}{release}{duration}{brand}'
 
 def search(kind,query):
     path=ROOT/(kind+".db")
@@ -128,7 +128,7 @@ def search(kind,query):
     match=" AND ".join('"'+term+'"*' for term in tokens)
     with contextlib.closing(sqlite3.connect(path)) as db:
         results={}
-        for code,label in db.execute("SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 160",(match,)):
+        for code,label in db.execute("SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 1500",(match,)):
             parsed=ORAL_SOLID.fullmatch(label) if kind=="rxnorm" else None
             simple=oral_label(label) if parsed else None
             identity=("group",simple.casefold()) if simple else ("code",code)
@@ -140,5 +140,5 @@ def search(kind,query):
                 form=parsed["form"].capitalize()
                 forms=results[identity].setdefault("forms",[])
                 if not any(item["code"]==code for item in forms):
-                    forms.append({"label":form,"code":code})
+                    forms.append({"label":form,"code":code,"strength":parsed["strength"].lower()})
         return list(results.values())

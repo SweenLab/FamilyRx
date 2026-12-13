@@ -31,16 +31,19 @@ with sync_playwright() as driver:
         dashboard.get_by_label("Medication name", exact=True).fill("metoprolol suc")
     matches = lookup.value.json()
     match = matches[0]
-    assert "metoprolol succinate ER" in match["label"] and "mg" in match["label"]
+    assert "metoprolol succinate ER" in match["label"] and "mg" not in match["label"]
     assert match["code"] == ""
     assert len({item["label"] for item in matches}) == len(matches)
     choice = dashboard.get_by_role("list", name="Medication name suggestions").get_by_role("button").first
     expect(choice).to_have_text(match["label"])
     choice.click()
     expect(dashboard.get_by_label("Medication name",exact=True)).to_have_value(match["label"])
+    strengths = {o["strength"] for o in match["forms"]}
+    assert "25 mg" in strengths and "100 mg" in strengths
+    dashboard.get_by_label("Strength / dose",exact=True).fill("25 mg")
     form = dashboard.get_by_label("Form",exact=True)
     expect(form).to_have_value("")
-    options = match["forms"]
+    options = [o for o in match["forms"] if o["strength"]=="25 mg"]
     assert {o["label"] for o in options} >= {"Tablet","Capsule"}
     form.select_option("Tablet")
     with page.expect_request(lambda r: r.url.endswith("/dashboard/medications") and r.method=="POST") as save:
