@@ -17,6 +17,7 @@ type Account = {id:number; username:string; role:'admin'|'user'; home_member_id:
 type Values = Record<string,string>;
 const values=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form)) as Values;
 const nameOf=(m:Member)=>m.first_name+' '+m.last_name;
+const displayDob=(dob:string)=>{const [year,month,day]=dob.split('-');return month&&day&&year?`${month}/${day}/${year}`:dob;};
 function MemberFields({member}:{member?:Member}){
   return <>{(['first_name','last_name','relationship'] as const).map((key,i)=><label key={key}>
     {['First name','Last name','Relationship (optional)'][i]}
@@ -86,7 +87,7 @@ function App(){
         <button disabled={busy}>{screen==='setup'?'Create administrator':'Sign in'}</button></form></section>}
     {screen==='home'&&me&&<>
       {active?<section className="profile-identity"><div><h1>{nameOf(active)}</h1>
-          {(active.dob||active.blood_type)&&<p>{active.dob&&<>DOB: {active.dob}</>}{active.dob&&active.blood_type&&' · '}{active.blood_type&&<>Blood type: {active.blood_type}</>}</p>}
+          {(active.dob||active.blood_type)&&<p>{active.dob&&<>DOB: {displayDob(active.dob)}</>}{active.dob&&active.blood_type&&' · '}{active.blood_type&&<>Blood type: {active.blood_type}</>}</p>}
           {active.relationship&&<p>Relationship: {active.relationship}</p>}</div>
           {members.length>1&&<div><button className="secondary" aria-expanded={switching} onClick={()=>setSwitching(!switching)}>Switch profiles</button>
             {switching&&<div className="profile-switch-list" aria-label="Accessible profiles">{members.filter(m=>m.id!==selected).map(m=><button className="secondary" key={m.id} onClick={()=>open(m.id)}>{nameOf(m)}</button>)}</div>}</div>}

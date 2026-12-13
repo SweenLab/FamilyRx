@@ -11,7 +11,7 @@ with sync_playwright() as driver:
     page.get_by_label("Username").fill("ci_admin")
     page.get_by_label("Password", exact=True).fill("synthetic-ci-only")
     page.get_by_role("button", name="Sign in").click()
-    expect(page.get_by_text("DOB: 1990-02-03")).to_be_visible()
+    expect(page.get_by_text("DOB: 02/03/1990")).to_be_visible()
     expect(page.get_by_text("Blood type: O+")).to_be_visible()
     expect(page.get_by_role("button",name="Edit profile",exact=True)).to_have_count(0)
     expect(page.get_by_text("Other accessible profiles",exact=True)).to_have_count(0)
