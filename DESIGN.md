@@ -1,0 +1,38 @@
+# FamilyRx design specification
+
+![Selected FamilyRx brand reference](assets/FamilyRx-brand-reference.png)
+
+## 2. Branding, UI and interaction — Approved
+
+| Item | Specification |
+|---|---|
+| Name | FamilyRx (mixed case, not all caps or small caps) |
+| License | MIT for application code; upstream catalog and dependency terms remain separate |
+| Logo direction | Tilted capsule centered above wordmark; green outline and center divider, dark upper half, orange lower fill; orange `Family`, green `Rx`; stacked layout on charcoal; no horizontal layout or oversized F/R |
+| Tagline | Your family’s health. Organized. |
+| Default theme | Dark on first use, regardless of device system setting |
+| Alternatives | Light and system theme optional; persist user's explicit preference |
+| Main background | `#101418` |
+| Cards/navigation | `#191F26` |
+| Borders | `#2D3742` |
+| Orange | `#F97316` — primary actions, selection and focus where accessible |
+| Green | `#22C55E` — successful save, verification and active status |
+| Primary text | `#F1F5F9` |
+| Secondary text | `#94A3B8` |
+| Critical alert/destructive | `#EF4444` — reserve for actual alerts and destructive actions |
+| Typography/icons | Inter; Lucide outline icons |
+| Style | Professional healthcare application, not a bare/janky HTML interface; restrained accents, subtle rounding and transitions, no excessive gradients, clutter or saturation |
+
+The supplied PNG is the selected visual reference. Preserve its centered wordmark, diagonal capsule and tagline. The bottom swatches are palette references. Use the UI token values above for application surfaces. Bundle licensed Inter and Lucide assets locally. Verify keyboard navigation, screen-reader labels and contrast. Every medical status needs a text equivalent.
+
+### 2.1 Navigation and pages
+
+Desktop sidebar and mobile bottom navigation, with secondary screens grouped under directory/settings as necessary. Overview, family profiles, medications, conditions, allergies, providers, pharmacies, medical summaries, reference catalogs (admin), and settings. Global search and fast access to emergency view. All unauthorized navigation and records are hidden, but the backend is the actual access control.
+
+Dashboard: profile cards, names/photos, counts of medications/conditions/allergies, status and last review; minimal useful indicators, not adherence charts. Profile: identification and critical alerts near the top; medication, condition, allergy, precaution, history, device, accessibility, provider, pharmacy, hospital, insurance, contact, directive and notes sections. Empty optional sections can be collapsed/hidden without removing the ability to add information. An empty list is not proof there are no conditions/allergies. Medication editor: responsive searchable selectors, manual fallback, complete label instructions, no default dose inferred from a product name. Emergency view: clean read-only presentation with no editing chrome; still authenticated; print/PDF/export as authorized. Administration: user/profile grants, sessions, catalogs, backups/restores, audit and settings.
+
+## Directory edits and medication holds
+
+Label profile actions by their effect, such as “Change preferred pharmacy.” Identify shared contact edits as administrator actions without naming other members who use the entry.
+
+Whenever current medications are selected, show each held prescription once in a **Temporarily held** group immediately after active medications, including in emergency and reconciliation summaries. Label each entry **On hold** on screen, in print and in PDF. Show its hold date and recorded reason when available. Label retained dosing instructions **Regimen before hold**. Any recorded review or planned restart date is informational. Only an explicit status change by an authorized RW user or administrator can reactivate the prescription.
