@@ -52,7 +52,7 @@ with sync_playwright() as driver:
         dashboard.get_by_label("Condition name",exact=True).fill("bipolar")
     assert [item["label"] for item in bipolar_search.value.json()] == ["Bipolar I disorder", "Bipolar II disorder"]
     dashboard.get_by_role("list",name="Condition name suggestions").get_by_role("button",name="Bipolar I disorder",exact=True).click()
-    expect(dashboard.get_by_text("Selected condition",exact=True)).to_be_visible()
+    expect(dashboard.get_by_label("Condition name",exact=True)).to_have_value("Bipolar I disorder")
     with page.expect_request(lambda r: r.url.endswith("/dashboard/conditions") and r.method=="POST") as condition_save:
         dashboard.get_by_role("button",name="Save entry").click()
     assert condition_save.value.post_data_json["catalog_code"] == ""
