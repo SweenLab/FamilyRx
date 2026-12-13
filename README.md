@@ -1,6 +1,6 @@
 # FamilyRx
 
-**v1.0.1** is a runnable test release for Linux amd64. It supports first-admin setup, login, logout and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
+**v1.1.0** is a runnable test release for Linux amd64. It supports first-admin setup, linked-login landing pages, admin settings, per-profile access and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
 
 ## Quick start on the LXC
 
@@ -16,7 +16,7 @@ Save this file as `docker-compose.yml`:
 ```yaml
 services:
   familyrx:
-    image: ghcr.io/sweenlab/familyrx:v1.0.1
+    image: ghcr.io/sweenlab/familyrx:v1.1.0
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -41,6 +41,12 @@ docker compose logs familyrx
 Open `http://<your-LXC-hostname>:8080` in your browser. Copy the value after **FamilyRx setup key:** from the logs into the web setup form. Choose an administrator username and password, then sign in. If you restart before completing setup, use the latest key. After the administrator exists, setup closes and subsequent starts do not print another key.
 
 The named volume keeps profiles across container replacements. If upgrading an existing installation, keep its existing volume or bind mount at `/data`. Port 8080 listens on all LXC interfaces. Use a private test network and fictional profiles for this release.
+
+## Link a login to a profile
+
+After upgrading, sign in with your existing administrator login. Under **My profile**, select your existing family profile and choose **Link to my login**. If you need a new profile, use **Settings → Family profiles → Add a profile** first. Subsequent sign-ins open the linked profile directly.
+
+In **Settings → Logins**, expand a login to change its linked profile, or choose **Add a login** to create one. For a standard user, explicitly grant read-only or read/write access to the linked profile. Other profiles default to no access. Administrators can access all profiles. A login can also have no linked profile.
 
 ## Reading order
 

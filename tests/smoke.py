@@ -39,3 +39,29 @@ assert [r["last_name"] for r in call("members")]==["Fixture"]
 call("auth/logout",{})
 call("members",status=401)
 assert b'id="root"' in client.open(base).read()
+
+if sys.argv[1]=="restored":
+    call("auth/login",creds)
+    admin = call("auth/me")
+    first = call("members")[0]["id"]
+    second = call("members",{"first_name":"Second","last_name":"Fixture"},201)["id"]
+    call(f"admin/users/{admin['id']}/links", {"home_member_id":first})
+    viewer = {"username":"fixture_user","password":"synthetic-user-only"}
+    uid = call("admin/users",{**viewer,"home_member_id":second,"grants":{second:"ro"}},201)["id"]
+    call("auth/logout",{})
+    call("auth/login",viewer)
+    assert call("auth/me")["home_member_id"]==second
+    assert [m["id"] for m in call("members")]==[second]
+    call("admin/users",status=403)
+    update={"first_name":"Updated","last_name":"Fixture"}
+    call(f"members/{second}/edit",update,403)
+    call(f"members/{first}/edit",update,404)
+    call("auth/logout",{})
+    call("auth/login",creds)
+    assert call("auth/me")["home_member_id"]==first
+    call(f"admin/users/{uid}/links",{"home_member_id":first,"grants":{second:"rw"}},422)
+    call(f"admin/users/{uid}/links",{"home_member_id":second,"grants":{second:"rw"}})
+    call("auth/logout",{})
+    call("auth/login",viewer)
+    call(f"members/{second}/edit",update)
+    call("auth/logout",{})

@@ -88,7 +88,7 @@ def audit(db, event, actor=None):
 
 def actor(db, request):
     token = digest(request.cookies.get(COOKIE, ""))
-    row = db.execute("SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires>? AND role='admin'", (token, now())).fetchone()
+    row = db.execute("SELECT u.id,u.username,u.role,u.home_member_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires>?", (token, now())).fetchone()
     if not row:
         raise HTTPException(401, "Sign in required")
     return row
@@ -154,15 +154,106 @@ def logout(request: Request, response: Response):
 @app.get("/api/v1/members")
 def members(request: Request):
     with database() as db:
-        actor(db, request)
-        return [dict(r) for r in db.execute("SELECT * FROM members ORDER BY last_name, first_name, id")]
+        return visible_members(db, actor(db, request))
 
 @app.post("/api/v1/members", status_code=201)
 def add_member(data: Member, request: Request):
     with database() as db:
-        user = actor(db, request)
+        user = require_admin(db, request)
         cur = db.execute("INSERT INTO members(first_name,last_name,relationship) VALUES(?,?,?)", (data.first_name.strip(), data.last_name.strip(), data.relationship.strip()))
         audit(db, "member_created", user["id"])
         return {"id": cur.lastrowid}
+
+def require_admin(db, request):
+    user = actor(db, request)
+    if user["role"] != "admin":
+        raise HTTPException(403, "Administrator access required")
+    return user
+
+def visible_members(db, user):
+    return [dict(row) for row in db.execute("""
+        SELECT m.*, COALESCE(g.access,'rw') AS access FROM members m
+        LEFT JOIN profile_grants g ON m.id=g.member_id AND g.user_id=?
+        WHERE ?='admin' OR g.user_id IS NOT NULL ORDER BY last_name,first_name,id
+    """, (user["id"], user["role"]))]
+
+@app.get("/api/v1/auth/me")
+def current_account(request: Request):
+    with database() as db:
+        return dict(actor(db, request))
+
+from typing import Literal
+
+class Links(BaseModel):
+    home_member_id: int | None = None
+    grants: dict[int, Literal["ro", "rw"]] = Field(default_factory=dict)
+
+class NewAccount(Credentials, Links):
+    role: Literal["admin", "user"] = "user"
+
+def save_links(db, uid, role, links):
+    selected = set(links.grants)
+    if links.home_member_id is not None:
+        if role == "user" and links.home_member_id not in selected:
+            raise HTTPException(422, "Give the login access to its linked profile.")
+        selected.add(links.home_member_id)
+    if selected - {r[0] for r in db.execute("SELECT id FROM members")}:
+        raise HTTPException(422, "A selected profile no longer exists.")
+    db.execute("UPDATE users SET home_member_id=? WHERE id=?", (links.home_member_id, uid))
+    db.execute("DELETE FROM profile_grants WHERE user_id=?", (uid,))
+    if role == "user":
+        db.executemany("INSERT INTO profile_grants VALUES(?,?,?)",
+                       [(uid, member, level) for member, level in links.grants.items()])
+
+@app.get("/api/v1/admin/users")
+def accounts(request: Request):
+    with database() as db:
+        require_admin(db, request)
+        rows = [dict(row, grants={}) for row in db.execute("SELECT id,username,role,home_member_id FROM users ORDER BY username")]
+        by_id = {row["id"]: row for row in rows}
+        for row in db.execute("SELECT * FROM profile_grants"):
+            by_id[row["user_id"]]["grants"][row["member_id"]] = row["access"]
+        return rows
+
+@app.post("/api/v1/admin/users", status_code=201)
+def create_account(data: NewAccount, request: Request):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        admin = require_admin(db, request)
+        if db.execute("SELECT 1 FROM users WHERE username=?", (data.username,)).fetchone():
+            raise HTTPException(409, "Username already exists")
+        uid = db.execute("INSERT INTO users(username,password_hash,role) VALUES(?,?,?)",
+                         (data.username, hasher.hash(data.password), data.role)).lastrowid
+        save_links(db, uid, data.role, data)
+        audit(db, "account_created", admin["id"])
+        return {"id":uid}
+
+@app.post("/api/v1/admin/users/{uid}/links")
+def update_links(uid: int, data: Links, request: Request):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        admin = require_admin(db, request)
+        target = db.execute("SELECT role FROM users WHERE id=?", (uid,)).fetchone()
+        if not target:
+            raise HTTPException(404, "Login not found")
+        save_links(db, uid, target["role"], data)
+        audit(db, "profile_links_updated", admin["id"])
+        return {"id":uid}
+
+@app.post("/api/v1/members/{mid}/edit")
+def edit_member(mid: int, data: Member, request: Request):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = actor(db, request)
+        target = next((m for m in visible_members(db,user) if m["id"]==mid), None)
+        if not target:
+            raise HTTPException(404, "Profile not found")
+        if target["access"]!="rw":
+            raise HTTPException(403, "Read-only profile")
+        db.execute("UPDATE members SET first_name=?, last_name=?, relationship=? WHERE id=?",
+                   (data.first_name.strip(),data.last_name.strip(),data.relationship.strip(),mid))
+        db.execute("INSERT INTO member_search(member_search) VALUES('rebuild')")
+        audit(db,"profile_updated",user["id"])
+        return {"id":mid}
 
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="frontend")

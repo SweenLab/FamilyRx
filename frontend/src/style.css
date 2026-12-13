@@ -8,3 +8,4 @@ h1,h2{@apply font-semibold mb-4}h1{@apply text-2xl flex items-center gap-3}h2{@a
 form{@apply grid gap-4}input{@apply block rounded border w-full p-2 mt-1;background:#101418;border-color:#64748b}
 button{@apply rounded px-4 py-2 font-semibold justify-self-start;background:#f97316;color:#101418}button.secondary{background:#2d3742;color:#f1f5f9}
 :focus-visible{outline:2px solid #f97316;outline-offset:3px}small{@apply block mt-1;color:#94a3b8}[role=alert]{@apply my-4}button:disabled{opacity:.65}
+nav{display:flex;flex-wrap:wrap;gap:.5rem}select{display:block;width:100%;padding:.6rem;margin:.25rem 0 .75rem;background:#101418;color:#f1f5f9;border:1px solid #64748b;border-radius:.3rem}details{padding:.8rem 0}summary{cursor:pointer;font-weight:600;padding:.4rem 0}section button,details button{margin:.25rem}section p{margin:.6rem 0}fieldset{border:1px solid #64748b;padding:.8rem}form{margin-top:1rem}
