@@ -100,12 +100,43 @@ def status():
         result[kind]={"state":states.get(kind,"Ready" if count else "Waiting"),"count":count}
     return result
 
+# Only collapse plain oral tablets/capsules with one explicitly stated strength.
+# Preserve salts, brands, release mechanism and duration. Complex forms stay verbatim.
+ORAL_SOLID = re.compile(
+    r"(?:(?P<hours>[0-9]+) HR )?(?P<drug>[A-Za-z][A-Za-z -]*?) "
+    r"(?P<strength>[0-9]+(?:[.][0-9]+)? (?:MG|MCG|GM)) "
+    r"(?:(?P<release>Extended Release|Delayed Release) )?Oral (?:Tablet|Capsule)"
+    r"(?: (?P<brand>\[[^\]]+\]))?", re.I)
+
+def oral_label(label):
+    m=ORAL_SOLID.fullmatch(label)
+    if not m:
+        return None
+    release={"extended release":" ER","delayed release":" DR"}.get((m["release"] or "").lower(),"")
+    duration=f' ({m["hours"]} hr)' if m["hours"] else ""
+    brand=" "+m["brand"] if m["brand"] else ""
+    return f'{m["drug"]}{release} {m["strength"].lower()}{duration}{brand}'
+
 def search(kind,query):
     path=ROOT/(kind+".db")
+    if kind=="rxnorm":
+        query=re.sub(r"\bER\b","extended release",query,flags=re.I)
+        query=re.sub(r"\bDR\b","delayed release",query,flags=re.I)
     tokens=re.findall(r"[^\W_]+",query[:120],re.UNICODE)[:8]
     if not tokens or not path.is_file():
         return []
     match=" AND ".join('"'+term+'"*' for term in tokens)
     with contextlib.closing(sqlite3.connect(path)) as db:
-        return [{"code":c,"label":l} for c,l in db.execute(
-            "SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 12",(match,))]
+        results=[]
+        seen=set()
+        for code,label in db.execute("SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 160",(match,)):
+            simple=oral_label(label) if kind=="rxnorm" else None
+            identity=("group",simple.casefold()) if simple else ("code",code)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            # An ingredient/strength selection does not identify one exact dosage form.
+            results.append({"code":"" if simple else code,"label":simple or label})
+            if len(results)==12:
+                break
+        return results
