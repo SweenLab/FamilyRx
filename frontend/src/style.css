@@ -56,3 +56,6 @@ main:has(.medical-dashboard)>section:first-of-type form{flex-basis:100%}
   .profile-navigation{display:none;position:static;max-height:none;margin-bottom:1rem}.profile-navigation.is-open{display:block}
   .overview-panels{grid-template-columns:minmax(0,1fr)}
 }
+
+.section-title-row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.section-title-row h3,.section-title-row button{margin:0}

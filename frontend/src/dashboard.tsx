@@ -139,11 +139,12 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
       })}</div>
     </>}
     {view&&section&&data&&<div className="section-detail">
-      <button className="secondary" onClick={()=>{setView(null);setNotice('');}}>Back to dashboard</button>
-      <h3 tabIndex={-1} ref={heading}>{view.mode==='list'?section.title:(view.mode==='add'?'Add ':'Edit ')+sectionsUI[section.key][0]}</h3>
+      <div className="section-title-row">
+        <h3 tabIndex={-1} ref={heading}>{view.mode==='list'?section.title:(view.mode==='add'?'Add ':'Edit ')+sectionsUI[section.key][0]}</h3>
+        {view.mode==='list'&&writable&&<button onClick={()=>{setNotice('');setView({key:section.key,mode:'add'});}}>Add {sectionsUI[section.key][0]}</button>}
+      </div>
       <p role="status">{notice}</p>
       {view.mode==='list'?<>
-        {writable&&<button onClick={()=>{setNotice('');setView({key:section.key,mode:'add'});}}>Add {sectionsUI[section.key][0]}</button>}
         {section.items.length===0?<p>No entries recorded.</p>:<ul>{section.items.map(r=><li key={r.id}>
           <strong>{r.label}</strong>{r.catalog_code&&<small>{r.catalog_code}</small>}
           <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{r[f]}</dd></div>)}</dl>

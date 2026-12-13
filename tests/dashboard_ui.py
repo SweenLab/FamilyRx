@@ -24,12 +24,20 @@ with sync_playwright() as driver:
         dashboard.get_by_label(field,exact=True).fill("Dashboard fixture")
         dashboard.get_by_role("button", name="Save entry").click()
         expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
-        dashboard.get_by_role("button",name="Back to dashboard").click()
+        expect(dashboard.get_by_role("button",name="Back to dashboard")).to_have_count(0)
+        nav.get_by_role("button",name="Overview",exact=True).click()
     page.set_viewport_size({"width":390,"height":844})
     expect(dashboard.get_by_role("article",name="Medications",exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     dashboard.get_by_role("button",name="Sections",exact=True).click()
     nav.get_by_role("button",name="Medications",exact=True).click()
     expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
+    title = dashboard.get_by_role("heading",name="Medications",exact=True).bounding_box()
+    button = dashboard.get_by_role("button",name="Add medication",exact=True).bounding_box()
+    assert button["x"] >= title["x"] + title["width"]
+    assert abs((button["y"] + button["height"]/2) - (title["y"] + title["height"]/2)) < 2
+    dashboard.get_by_role("button",name="Sections",exact=True).click()
+    nav.get_by_role("button",name="Overview",exact=True).click()
+    expect(dashboard.get_by_role("heading",name="Profile overview")).to_be_visible()
     assert not errors, errors
     browser.close()
