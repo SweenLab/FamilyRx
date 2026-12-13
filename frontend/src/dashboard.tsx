@@ -111,7 +111,7 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
         <option value="other">Other form</option></select>
       {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>update('form',e.target.value)}/></label>}
     </div>:k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
-      <label key={k}>{title}{options[title]?<select value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">Unspecified</option>{options[title].map(v=><option key={v}>{v}</option>)}</select>:
+      <label key={k}>{title}{options[title]?<select aria-label={title} value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">Unspecified</option>{options[title].map(v=><option key={v}>{v}</option>)}</select>:
         <input maxLength={8000} value={fields[k]} onChange={e=>update(k,e.target.value)}/>}</label>)}
     {error&&<p role="alert">{error}</p>}<div><button disabled={busy}>Save entry</button><button className="secondary" type="button" onClick={cancel}>Cancel</button></div>
   </form>;
