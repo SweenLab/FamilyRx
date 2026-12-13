@@ -2,6 +2,46 @@
 
 **v1.0.1** is a runnable test release for Linux amd64. It supports first-admin setup, login, logout and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
 
+## Quick start on the LXC
+
+Use an amd64 Linux LXC with Docker and Compose installed. Run the following inside the LXC:
+
+```sh
+mkdir -p /opt/familyrx
+cd /opt/familyrx
+```
+
+Save this file as `docker-compose.yml`:
+
+```yaml
+services:
+  familyrx:
+    image: ghcr.io/sweenlab/familyrx:v1.0.1
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - familyrx-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  familyrx-data:
+```
+
+Pull the public image, start FamilyRx and read the setup key:
+
+```sh
+docker compose pull && docker compose up -d
+docker compose logs familyrx
+```
+
+Open `http://<your-LXC-hostname>:8080` in your browser. Copy the value after **FamilyRx setup key:** from the logs into the web setup form. Choose an administrator username and password, then sign in. If you restart before completing setup, use the latest key. After the administrator exists, setup closes and subsequent starts do not print another key.
+
+The named volume keeps profiles across container replacements. If upgrading an existing installation, keep its existing volume or bind mount at `/data`. Port 8080 listens on all LXC interfaces. Use a private test network and fictional profiles for this release.
+
 ## Reading order
 
 | File | Development question |
