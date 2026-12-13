@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#101418;color:#f1f5f9}
+main{@apply mx-auto max-w-3xl px-5 pb-12}header{@apply flex items-center justify-between py-5}header img{width:165px}
+section,li{@apply rounded-lg border p-5 my-3;background:#191f26;border-color:#2d3742}
+h1,h2{@apply font-semibold mb-4}h1{@apply text-2xl flex items-center gap-3}h2{@apply text-lg}
+form{@apply grid gap-4}input{@apply block rounded border w-full p-2 mt-1;background:#101418;border-color:#64748b}
+button{@apply rounded px-4 py-2 font-semibold justify-self-start;background:#f97316;color:#101418}button.secondary{background:#2d3742;color:#f1f5f9}
+:focus-visible{outline:2px solid #f97316;outline-offset:3px}small{@apply block mt-1;color:#94a3b8}[role=alert]{@apply my-4}button:disabled{opacity:.65}

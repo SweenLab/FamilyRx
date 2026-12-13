@@ -1,6 +1,6 @@
-# FamilyRx development specification
+# FamilyRx
 
-FamilyRx is a self-hosted family medical reference. Each person has a medical profile. A caregiver can use one login to maintain some profiles and consult others. An authorized reader can bring a printed summary to an appointment.
+**v1.0.0** is the first runnable test release for Linux amd64. It supports first-admin setup, login, logout and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
 
 ## Reading order
 
@@ -20,6 +20,6 @@ FamilyRx is a self-hosted family medical reference. Each person has a medical pr
 
 The owner-supplied *FamilyRx — Architecture and Development Handoff* through December 12, 2026 is authoritative. Numbered sections in these files retain the handoff’s numbering for traceability. The [selected logo reference](assets/FamilyRx-brand-reference.png) accompanies the design requirements.
 
-Approved product, access, branding and architecture decisions govern implementation. Physical tables, constraints, routes and operational mechanisms are proposals. The review dispositions at the end of DATABASE.md resolve specific integrity issues for migration design. ROADMAP.md identifies owner decisions and tests still due. No repository or release is authorized by this specification. The MIT notice retains placeholders for the actual year and holder.
+Approved product, access, branding and architecture decisions govern implementation. Physical tables, constraints, routes and operational mechanisms are proposals. The review dispositions at the end of DATABASE.md resolve specific integrity issues for migration design. ROADMAP.md identifies owner decisions and tests still due. The MIT notice retains placeholders for the actual year and holder.
 
 The approved provider/pharmacy edit permissions and held-medication summary rules are specified in [PROJECT.md](PROJECT.md). Their acceptance tests are in [ROADMAP.md](ROADMAP.md).

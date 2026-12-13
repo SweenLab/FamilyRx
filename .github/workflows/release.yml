@@ -1,0 +1,33 @@
+name: Build, test and publish FamilyRx
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Linux amd64 image
+        run: docker build --label org.opencontainers.image.source=https://github.com/SweenLab/FamilyRx --label org.opencontainers.image.version="$GITHUB_REF_NAME" -t "ghcr.io/sweenlab/familyrx:$GITHUB_REF_NAME" .
+      - name: Test bootstrap, authorization and persistence across container replacement
+        env:
+          FAMILYRX_SETUP_KEY: synthetic-only
+          FAMILYRX_ORIGIN: http://localhost:8080
+        run: |
+          mkdir -p data
+          sudo chown 10001:10001 data
+          docker compose up --wait --wait-timeout 100
+          python3 tests/smoke.py initial
+          docker compose down
+          docker compose up --wait --wait-timeout 100
+          python3 tests/smoke.py restored
+          docker compose down
+      - name: Publish tested image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "ghcr.io/sweenlab/familyrx:$GITHUB_REF_NAME"

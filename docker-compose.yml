@@ -1,0 +1,15 @@
+services:
+  familyrx:
+    image: ghcr.io/sweenlab/familyrx:v1.0.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      FAMILYRX_SETUP_KEY: ${FAMILYRX_SETUP_KEY:?Set a random first-run key in .env}
+      FAMILYRX_ORIGIN: ${FAMILYRX_ORIGIN:-http://localhost:18080}
+    volumes:
+      - ./data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

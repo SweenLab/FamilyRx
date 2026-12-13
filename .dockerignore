@@ -1,0 +1,7 @@
+*
+!frontend/
+!frontend/**
+!backend/
+!backend/**
+!assets/
+!assets/FamilyRx-brand-reference.png
