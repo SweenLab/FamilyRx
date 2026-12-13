@@ -66,6 +66,8 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   const reactionChoices=Array.from(new Set(['Rash','Hives','Itching','Swelling','Nausea','Vomiting','Diarrhea','Abdominal pain','Dizziness','Headache','Wheezing','Shortness of breath','Anaphylaxis',...multiValues(String(row?.reaction??'')),...selectedReactions]));
   const specialties=['Primary care','Family medicine','Internal medicine','Pediatrics','Allergy and immunology','Anesthesiology','Cardiology','Dentistry','Dermatology','Emergency medicine','Endocrinology','Gastroenterology','General surgery','Geriatrics','Hematology','Infectious disease','Nephrology','Neurology','Neurosurgery','Obstetrics and gynecology','Oncology','Ophthalmology','Optometry','Orthopedics','Otolaryngology (ENT)','Pain medicine','Physical medicine and rehabilitation','Physical therapy','Podiatry','Psychiatry','Psychology','Pulmonology','Rheumatology','Sleep medicine','Sports medicine','Urology'];
   const [customSpecialty,setCustomSpecialty]=useState(Boolean(row?.specialty&&!specialties.includes(String(row.specialty))));
+  const relationships=['Spouse','Partner','Parent','Child','Sibling','Grandparent','Grandchild','Aunt / Uncle','Cousin','Niece / Nephew','Friend','Neighbor','Caregiver','Guardian'];
+  const [customRelationship,setCustomRelationship]=useState(Boolean(row?.relationship&&!relationships.includes(String(row.relationship))));
   const frequencies=['Once a day','Twice a day','As needed'];
   const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
@@ -94,7 +96,16 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='specialty'&&section.key==='providers'?<div key={k}>
+    {orderedFields.map(([k,title])=>k==='relationship'&&section.key==='contacts'?<div key={k}>
+      <label htmlFor="contact-relationship">Relationship</label>
+      <select id="contact-relationship" value={customRelationship?'other':fields.relationship} onChange={e=>{
+        const value=e.target.value;setCustomRelationship(value==='other');update('relationship',value==='other'?'':value);
+      }}><option value="">Choose a relationship (optional)</option>
+        {relationships.map(value=><option key={value}>{value}</option>)}
+        <option value="other">Other / enter my own</option>
+      </select>
+      {customRelationship&&<label>Custom relationship<input maxLength={8000} value={fields.relationship} onChange={e=>update('relationship',e.target.value)}/></label>}
+    </div>:k==='specialty' &&section.key==='providers'?<div key={k}>
       <label htmlFor="provider-specialty">Specialty</label>
       <select id="provider-specialty" value={customSpecialty?'other':fields.specialty} onChange={e=>{
         const value=e.target.value;setCustomSpecialty(value==='other');update('specialty',value==='other'?'':value);
