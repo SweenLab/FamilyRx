@@ -50,11 +50,15 @@ with sync_playwright() as driver:
     dose.select_option("1/2")
     assert dose.bounding_box()["y"] < form.bounding_box()["y"]
     form.select_option("Tablet")
+    route = dashboard.get_by_label("Route",exact=True)
+    expect(route).to_have_value("")
+    route.select_option("Oral")
     with page.expect_request(lambda r: r.url.endswith("/dashboard/medications") and r.method=="POST") as save:
         dashboard.get_by_role("button", name="Save entry").click()
     assert save.value.post_data_json["catalog_code"] == next(o["code"] for o in options if o["label"]=="Tablet")
     assert save.value.post_data_json["fields"]["form"] == "Tablet"
     assert save.value.post_data_json["fields"]["dose"] == "1/2"
+    assert save.value.post_data_json["fields"]["route"] == "Oral"
     expect(dashboard.get_by_text(match["label"],exact=True)).to_be_visible()
 
     nav.get_by_role("button",name="Overview",exact=True).click()

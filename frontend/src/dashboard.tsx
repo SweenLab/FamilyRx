@@ -42,6 +42,8 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
     }).catch(()=>{});
     return()=>{live=false;};
   },[row,section.key]);
+  const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
+  const [customRoute,setCustomRoute]=useState(Boolean(row?.route&&!routes.includes(String(row.route))));
   const doseChoices=['1/4','1/2','1','2','3','4','5'];
   const [customDose,setCustomDose]=useState(Boolean(row?.dose&&!doseChoices.includes(String(row.dose))));
   const orderedFields=Object.entries(section.fields);
@@ -61,7 +63,17 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='dose'&&section.key==='medications'?<div key={k}>
+    {orderedFields.map(([k,title])=>k==='route'&&section.key==='medications'?<div key={k}>
+      <label htmlFor="medication-route">Route</label>
+      <select id="medication-route" value={customRoute?'other':fields.route} onChange={e=>{
+        const value=e.target.value;setCustomRoute(value==='other');update('route',value==='other'?'':value);
+      }}>
+        <option value="">Choose a route (optional)</option>
+        {routes.map(value=><option key={value}>{value}</option>)}
+        <option value="other">Other route</option>
+      </select>
+      {customRoute&&<label>Custom route<input maxLength={8000} value={fields.route} onChange={e=>update('route',e.target.value)}/></label>}
+    </div>:k==='dose'&&section.key==='medications'?<div key={k}>
       <label htmlFor="prescribed-dose">Prescribed dose</label>
       <select id="prescribed-dose" value={customDose?'custom':fields.dose} onChange={e=>{
         const value=e.target.value;setCustomDose(value==='custom');update('dose',value==='custom'?'':value);
