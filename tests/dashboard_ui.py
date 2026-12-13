@@ -48,6 +48,17 @@ with sync_playwright() as driver:
         expect(dashboard.get_by_role("button",name="Back to dashboard")).to_have_count(0)
         nav.get_by_role("button",name="Overview",exact=True).click()
     dashboard.get_by_role("button", name="Add condition", exact=True).click()
+    with page.expect_response(lambda r: r.url.endswith("/catalogs/icd10cm/search")) as bipolar_search:
+        dashboard.get_by_label("Condition name",exact=True).fill("bipolar")
+    assert [item["label"] for item in bipolar_search.value.json()] == ["Bipolar I disorder", "Bipolar II disorder"]
+    dashboard.get_by_role("list",name="Condition name suggestions").get_by_role("button",name="Bipolar I disorder",exact=True).click()
+    expect(dashboard.get_by_text("Selected condition",exact=True)).to_be_visible()
+    with page.expect_request(lambda r: r.url.endswith("/dashboard/conditions") and r.method=="POST") as condition_save:
+        dashboard.get_by_role("button",name="Save entry").click()
+    assert condition_save.value.post_data_json["catalog_code"] == ""
+    expect(dashboard.locator("strong").filter(has_text="Bipolar I disorder")).to_be_visible()
+    nav.get_by_role("button",name="Overview",exact=True).click()
+    dashboard.get_by_role("button", name="Add condition", exact=True).click()
     dashboard.get_by_label("Condition name",exact=True).fill("Second fixture; with punctuation")
     dashboard.get_by_role("button",name="Save entry").click()
     expect(dashboard.locator("strong").filter(has_text="Second fixture; with punctuation")).to_be_visible()

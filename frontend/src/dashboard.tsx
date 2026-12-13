@@ -25,7 +25,7 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
     const timer=setTimeout(()=>{api('catalogs/'+kind+'/search',{query:value.slice(0,120)}).then(r=>{if(live)setMatches(r);}).catch(()=>{});},180);
     return()=>{live=false;clearTimeout(timer);};},[value,kind,search]);
   return <div><label>{label}<input value={value} required={required} maxLength={500} autoComplete="off" onChange={e=>{onChange(e.target.value);setSearch(true);}}/></label>
-    {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label}{kind!=='rxnorm'&&' · '+m.code}</button></li>)}</ul>}</div>;
+    {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label}{kind==='ndc'&&' · '+m.code}</button></li>)}</ul>}</div>;
 }
 // Multi-select fields use JSON arrays in existing text columns. Legacy text stays one selection.
 function multiValues(value:string):string[]{
@@ -100,7 +100,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
         setLabel(m.label);setCode(m.code);setFormOptions(m.forms??[]);setCustomForm(false);
         if(catalog==='rxnorm')setFields(f=>({...f,form:'',strength:''}));
       }}/>
-      <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
+      <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':'Selected condition'):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
     {orderedFields.map(([k,title])=>k==='relationship'&&section.key==='contacts'?<div key={k}>
       <label htmlFor="contact-relationship">Relationship</label>
@@ -316,7 +316,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
       <p role="status">{notice}</p>
       {view.mode==='list'?<>
         {section.items.length===0?<p>No entries recorded.</p>:<ul>{section.items.map(r=><li key={r.id}>
-          <strong>{r.label}</strong>{section.key!=='medications'&&r.catalog_code&&<small>{r.catalog_code}</small>}
+          <strong>{r.label}</strong>{section.key!=='medications'&&section.key!=='conditions'&&r.catalog_code&&<small>{r.catalog_code}</small>}
           <dl>{Object.entries(section.fields).filter(([f])=>r[f]&&!(section.key==='allergies'&&f==='status')).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{((section.key==='medications'&&f==='indication')||(section.key==='allergies'&&f==='reaction'))?multiText(String(r[f])):r[f]}</dd></div>)}</dl>
           {writable&&<button className="secondary" onClick={()=>{setNotice('');setView({key:section.key,mode:'edit',row:r});}}>Edit entry</button>}
         </li>)}</ul>}</>:

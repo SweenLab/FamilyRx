@@ -100,6 +100,10 @@ if sys.argv[1]=="restored":
             time.sleep(2)
         else:
             raise AssertionError("Catalog search timed out: "+kind)
+    for query, expected in [("bipolar",["Bipolar I disorder","Bipolar II disorder"]),("adhd",["ADHD"]),("tachycardia",["Tachycardia"]),("ptsd",["PTSD"])]:
+        suggestions=call("catalogs/icd10cm/search",{"query":query})
+        assert [item["label"] for item in suggestions]==expected
+        assert all(item["code"]=="" for item in suggestions)
     albuterol = call("catalogs/rxnorm/search",{"query":"albuterol"})
     labels = [item["label"] for item in albuterol]
     assert len(labels) == len({label.casefold() for label in labels})

@@ -117,8 +117,30 @@ def oral_label(label):
     brand=" "+m["brand"] if m["brand"] else ""
     return f'{m["drug"]}{release}{duration}{brand}'
 
+COMMON_CONDITIONS = {
+    "bipolar": ["Bipolar I disorder", "Bipolar II disorder"],
+    "adhd": ["ADHD"],
+    "attention deficit": ["ADHD"],
+    "tachycardia": ["Tachycardia"],
+    "ptsd": ["PTSD"],
+    "post traumatic stress": ["PTSD"],
+    "post-traumatic stress": ["PTSD"],
+}
+
+def plain_condition(label):
+    name=label.split(",",1)[0].strip()
+    name=re.split(r"\s+(?:with|without|due to|associated with|in remission|current episode|mild|moderate|severe)\b",name,maxsplit=1,flags=re.I)[0].strip()
+    if len(name)>65 or name.casefold().startswith(("other ","unspecified ")):
+        return ""
+    return name
+
 def search(kind,query):
     path=ROOT/(kind+".db")
+    if kind=="icd10cm":
+        term=query.strip().casefold()
+        for alias,names in COMMON_CONDITIONS.items():
+            if len(term)>=2 and alias.startswith(term):
+                return [{"code":"","label":name} for name in names]
     if kind=="rxnorm":
         query=re.sub(r"\bER\b","extended release",query,flags=re.I)
         query=re.sub(r"\bDR\b","delayed release",query,flags=re.I)
@@ -129,14 +151,16 @@ def search(kind,query):
     with contextlib.closing(sqlite3.connect(path)) as db:
         results={}
         for code,label in db.execute("SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 1500",(match,)):
-            display=re.sub(r"^NDA[0-9]+\s+", "", label, flags=re.I) if kind=="rxnorm" else label
+            display=re.sub(r"^NDA[0-9]+\s+", "", label, flags=re.I) if kind=="rxnorm" else plain_condition(label) if kind=="icd10cm" else label
+            if not display:
+                continue
             parsed=ORAL_SOLID.fullmatch(display) if kind=="rxnorm" else None
             simple=oral_label(display) if parsed else None
-            identity=("name",(simple or display).casefold()) if kind=="rxnorm" else ("code",code)
+            identity=("name",(simple or display).casefold()) if kind in ("rxnorm","icd10cm") else ("code",code)
             if identity not in results:
                 if len(results)>=12:
                     continue
-                results[identity]={"code":"" if simple else code,"label":simple or display}
+                results[identity]={"code":"" if simple or kind=="icd10cm" else code,"label":simple or display}
             if parsed:
                 results[identity]["code"]=""
                 form=parsed["form"].capitalize()

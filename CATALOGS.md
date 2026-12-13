@@ -34,3 +34,7 @@ Official URLs are starting points, not pinned download endpoints; verify the cur
 ## Medication suggestion deduplication
 
 RxNorm suggestions group identical displayed names across different catalog codes. Leading `NDA` approval identifiers are hidden and ignored for duplicate comparison when the remaining medication description is identical. Distinct strength, formulation, release mechanism, brand, and inhaler actuation count remain separate. The chosen suggestion keeps one catalog code; this is a selection aid, not a substitution recommendation. Catalog source records are not altered.
+
+## Plain-language condition suggestions
+
+Condition search presents short condition names without visible ICD-10-CM codes or detailed episode/severity descriptions. Common searches for bipolar, ADHD, tachycardia, and PTSD use the familiar labels specified by the owner; bipolar has I and II choices. Other searches derive concise names from the installed local ICD-10-CM catalog, then deduplicate visible labels. These suggestions save as user-facing text with no inferred diagnostic code. Manual entry remains available.
