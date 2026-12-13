@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import { LayoutDashboard, Menu, Pill, HeartPulse, ShieldAlert, ClipboardList, Phone, ChevronRight } from 'lucide-react';
 import {api} from './request';
 type Row={id:number;version:number;label:string;catalog_code:string;[field:string]:number|string};
 type Section={key:string;title:string;label:string;fields:Record<string,string>;items:Row[]};
@@ -58,10 +59,34 @@ const sectionsUI: Record<string, [string, string]> = {
 };
 
 type SectionView = {key:string; mode:'list'|'add'|'edit'; row?:Row};
+const sectionIcons:Record<string,typeof Pill> = {
+  medications:Pill, conditions:HeartPulse, allergies:ShieldAlert, precautions:ShieldAlert, contacts:Phone
+};
+const overviewKeys=['medications','allergies','precautions','conditions','contacts'];
+function OverviewRecords({section}:{section:Section}){
+  const medication=section.key==='medications';
+  const items=section.items.filter(row=>!medication||row.status!=='Discontinued');
+  const groups=medication?[
+    ['Active',items.filter(r=>r.status==='Active')],
+    ['Temporarily held',items.filter(r=>r.status==='On hold')],
+    ['Status unverified',items.filter(r=>!r.status||r.status==='Unknown')]
+  ] as const:[['',items]] as const;
+  if(!items.length)return <p className="overview-empty">{medication?'No current medications recorded.':'No entries recorded.'}</p>;
+  return <>{groups.map(([title,rows])=>rows.length>0&&<div key={title}>
+    {title&&<h4>{title}</h4>}
+    <ul className="overview-records">{rows.slice(0,4).map(r=>{
+      const info=medication?[r.strength,r.dose,r.route,r.frequency].filter(Boolean).join(' · '):
+        [r.severity,r.reaction,r.status,r.details,r.phone].filter(Boolean).join(' · ');
+      return <li key={r.id}><strong>{r.label}</strong>{r.status==='On hold'&&medication&&<small>On hold{r.hold?' · '+r.hold:''}</small>}
+        {info&&<small>{medication&&r.status==='On hold'?'Regimen before hold: ':''}{info}</small>}</li>;
+    })}</ul>{rows.length>4&&<small>{rows.length-4} more in this section</small>}
+  </div>)}</>;
+}
 export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
   const [data,setData]=useState<DashboardData|null>(null);
   const [view,setView]=useState<SectionView|null>(null);
   const [error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [menuOpen,setMenuOpen]=useState(false);
   const heading=useRef<HTMLHeadingElement>(null);
   const opener=useRef<HTMLButtonElement|null>(null);
   const path='members/'+mid+'/dashboard';
@@ -76,26 +101,43 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
   },[view]);
   const section=data?.sections.find(s=>s.key===view?.key);
   function open(event:React.MouseEvent<HTMLButtonElement>,key:string,mode:'list'|'add'){
+    setMenuOpen(false);
     opener.current=event.currentTarget;
     setNotice('');
     setView({key,mode});
   }
   return <section className="medical-dashboard" aria-label="Medical dashboard">
-    <h2>Medical dashboard</h2>
+    <button className="section-toggle secondary" aria-expanded={menuOpen} aria-controls="profile-navigation" onClick={()=>setMenuOpen(!menuOpen)}><Menu size={18}/> Sections</button>
+    <aside id="profile-navigation" className={'profile-navigation'+(menuOpen?' is-open':'')}>
+      <nav aria-label="Profile sections">
+        <button aria-current={!view?'page':undefined} onClick={()=>{setView(null);setMenuOpen(false);setNotice('');}}><LayoutDashboard size={17}/>Overview</button>
+        {data&&Array.from(new Set(data.sections.map(s=>sectionsUI[s.key][1]))).map(group=><div key={group}>
+          <h3>{group}</h3>
+          {data.sections.filter(s=>sectionsUI[s.key][1]===group).map(s=>{
+            const Icon=sectionIcons[s.key]??ClipboardList;
+            return <button key={s.key} aria-current={view?.key===s.key?'page':undefined} onClick={e=>open(e,s.key,'list')}><Icon size={16}/>{s.title}</button>;
+          })}
+        </div>)}
+      </nav>
+    </aside>
+    <div className="profile-workspace">
     {error&&<p role="alert">{error}</p>}
     {!data&&!error&&<p>Loading records…</p>}
-    {data&&!view&&Array.from(new Set(data.sections.map(s=>sectionsUI[s.key][1]))).map(group=>
-      <div className="dashboard-group" key={group}><h3>{group}</h3>
-        <div className="section-grid">{data.sections.filter(s=>sectionsUI[s.key][1]===group).map(s=>
-          <article className="section-card" key={s.key} aria-label={s.title}>
-            <div className="card-title"><h4>{s.title}</h4><span aria-label={s.items.length+' records'}>{s.items.length}</span></div>
-            {s.items.length>0?<ul className="record-preview">{s.items.slice(0,2).map(r=><li key={r.id}>{r.label}{r.status?' · '+r.status:''}</li>)}</ul>:
-              <p className="empty-section">No entries recorded</p>}
-            <div className="card-actions">
-              {writable&&<button onClick={e=>open(e,s.key,'add')}>Add {sectionsUI[s.key][0]}</button>}
-              <button className="secondary" aria-label={'View '+s.title.toLowerCase()} onClick={e=>open(e,s.key,'list')}>View</button>
-            </div>
-          </article>)}</div></div>)}
+    {data&&!view&&<>
+      <div className="overview-heading"><h2>Profile overview</h2>{writable&&<div className="quick-add">
+        <button onClick={e=>open(e,'medications','add')}>Add medication</button>
+        <button className="secondary" onClick={e=>open(e,'conditions','add')}>Add condition</button>
+      </div>}</div>
+      <div className="overview-panels">{overviewKeys.map(key=>{
+        const s=data.sections.find(item=>item.key===key);
+        if(!s)return null;
+        const Icon=sectionIcons[key];
+        return <article key={key} className={'overview-panel panel-'+key} aria-label={s.title}>
+          <div className="panel-heading"><h3><Icon size={18}/>{s.title}</h3><button aria-label={'View '+s.title.toLowerCase()} onClick={e=>open(e,key,'list')}><ChevronRight size={18}/></button></div>
+          <OverviewRecords section={s}/>
+        </article>;
+      })}</div>
+    </>}
     {view&&section&&data&&<div className="section-detail">
       <button className="secondary" onClick={()=>{setView(null);setNotice('');}}>Back to dashboard</button>
       <h3 tabIndex={-1} ref={heading}>{view.mode==='list'?section.title:(view.mode==='add'?'Add ':'Edit ')+sectionsUI[section.key][0]}</h3>
@@ -113,5 +155,6 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
             setData(await api(path));setNotice('Entry saved.');setView({key:section.key,mode:'list'});
           }}/>}
     </div>}
+    </div>
   </section>;
 }

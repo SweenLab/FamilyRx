@@ -11,7 +11,14 @@ with sync_playwright() as driver:
     page.get_by_label("Password", exact=True).fill("synthetic-ci-only")
     page.get_by_role("button", name="Sign in").click()
     dashboard = page.get_by_role("region", name="Medical dashboard")
-    expect(dashboard.get_by_role("article")).to_have_count(14)
+    nav = dashboard.get_by_role("navigation",name="Profile sections")
+    expect(nav.get_by_role("button")).to_have_count(15)
+    expect(dashboard.get_by_role("article")).to_have_count(5)
+    for section_button in nav.get_by_role("button").all()[1:]:
+        name = section_button.inner_text()
+        section_button.click()
+        expect(dashboard.get_by_role("heading",name=name,exact=True).last).to_be_visible()
+    nav.get_by_role("button",name="Overview",exact=True).click()
     for action, field in [("Add medication","Medication name"),("Add condition","Condition name")]:
         dashboard.get_by_role("button", name=action, exact=True).click()
         dashboard.get_by_label(field,exact=True).fill("Dashboard fixture")
@@ -21,7 +28,8 @@ with sync_playwright() as driver:
     page.set_viewport_size({"width":390,"height":844})
     expect(dashboard.get_by_role("article",name="Medications",exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    dashboard.get_by_role("button",name="View medications",exact=True).click()
+    dashboard.get_by_role("button",name="Sections",exact=True).click()
+    nav.get_by_role("button",name="Medications",exact=True).click()
     expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
     assert not errors, errors
     browser.close()
