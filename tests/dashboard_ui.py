@@ -26,6 +26,20 @@ with sync_playwright() as driver:
         expect(dashboard.get_by_text("Dashboard fixture",exact=True)).to_be_visible()
         expect(dashboard.get_by_role("button",name="Back to dashboard")).to_have_count(0)
         nav.get_by_role("button",name="Overview",exact=True).click()
+    dashboard.get_by_role("button", name="Add medication", exact=True).click()
+    with page.expect_response(lambda r: r.url.endswith("/catalogs/rxnorm/search")) as lookup:
+        dashboard.get_by_label("Medication name", exact=True).fill("metoprolol suc")
+    match = lookup.value.json()[0]
+    choice = dashboard.get_by_role("list", name="Medication name suggestions").get_by_role("button").first
+    expect(choice).to_have_text(match["label"])
+    choice.click()
+    expect(dashboard.get_by_text("Selected from RxNorm")).to_be_visible()
+    with page.expect_request(lambda r: r.url.endswith("/dashboard/medications") and r.method=="POST") as save:
+        dashboard.get_by_role("button", name="Save entry").click()
+    assert save.value.post_data_json["catalog_code"] == match["code"]
+    expect(dashboard.get_by_text(match["label"],exact=True)).to_be_visible()
+    expect(dashboard.get_by_text(match["code"],exact=True)).to_have_count(0)
+    nav.get_by_role("button",name="Overview",exact=True).click()
     page.set_viewport_size({"width":390,"height":844})
     expect(dashboard.get_by_role("article",name="Medications",exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

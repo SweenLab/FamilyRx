@@ -23,7 +23,7 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
     const timer=setTimeout(()=>{api('catalogs/'+kind+'/search',{query:value.slice(0,120)}).then(r=>{if(live)setMatches(r);}).catch(()=>{});},180);
     return()=>{live=false;clearTimeout(timer);};},[value,kind,search]);
   return <div><label>{label}<input value={value} required={required} maxLength={500} autoComplete="off" onChange={e=>{onChange(e.target.value);setSearch(true);}}/></label>
-    {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label} · {m.code}</button></li>)}</ul>}</div>;
+    {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label}{kind!=='rxnorm'&&' · '+m.code}</button></li>)}</ul>}</div>;
 }
 function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -33,7 +33,7 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
   const sources=useSources();
   return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await onSave({label,catalog_code:code,fields,id:row?.id,version:row?.version});}catch(err){setError((err as Error).message);}finally{setBusy(false);}}}>
     {catalog?<><Lookup required kind={catalog} label={section.label} value={label} onChange={v=>{setLabel(v);setCode('');}} onPick={m=>{setLabel(m.label);setCode(m.code);}}/>
-      <small>{code?sourceNames[catalog]+' · '+code:sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
+      <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
     {Object.entries(section.fields).map(([k,title])=>k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
       <label key={k}>{title}{options[title]?<select value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">Unspecified</option>{options[title].map(v=><option key={v}>{v}</option>)}</select>:
@@ -146,7 +146,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
       <p role="status">{notice}</p>
       {view.mode==='list'?<>
         {section.items.length===0?<p>No entries recorded.</p>:<ul>{section.items.map(r=><li key={r.id}>
-          <strong>{r.label}</strong>{r.catalog_code&&<small>{r.catalog_code}</small>}
+          <strong>{r.label}</strong>{section.key!=='medications'&&r.catalog_code&&<small>{r.catalog_code}</small>}
           <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{r[f]}</dd></div>)}</dl>
           {writable&&<button className="secondary" onClick={()=>{setNotice('');setView({key:section.key,mode:'edit',row:r});}}>Edit entry</button>}
         </li>)}</ul>}</>:
