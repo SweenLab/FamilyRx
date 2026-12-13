@@ -39,7 +39,7 @@ function indicationValues(value:string):string[]{
 function indicationText(value:string){return indicationValues(value).join('; ');}
 function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[];section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??(!row&&section.key==='medications'&&k==='status'?'Active':''))])));
+  const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??(!row&&['medications','conditions'].includes(section.key)&&k==='status'?'Active':''))])));
   const [formOptions,setFormOptions]=useState<FormOption[]>([]);
   const [customForm,setCustomForm]=useState(false);
   useEffect(()=>{
@@ -52,10 +52,12 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
     }).catch(()=>{});
     return()=>{live=false;};
   },[row,section.key]);
-  const profileChoices:Record<string,{key:string;title:string;prompt:string}>={
+  const profileChoices:Record<string,{key:string;title:string;prompt:string}>=section.key==='conditions'?{
+    provider:{key:'providers',title:'Care providers',prompt:'a managing provider'}
+  }:section.key==='medications'?{
     prescriber:{key:'providers',title:'Care providers',prompt:'a prescriber'},
     pharmacy:{key:'pharmacies',title:'Pharmacies',prompt:'a pharmacy'}
-  };
+  }:{};
   const selectedIndications=indicationValues(fields.indication??'');
   const conditionNames=Array.from(new Set(sections.find(s=>s.key==='conditions')?.items.map(r=>r.label)??[]));
   const indicationChoices=Array.from(new Set([...conditionNames,...indicationValues(String(row?.indication??'')),...selectedIndications]));
@@ -94,7 +96,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
         update('indication',selected.length>1?JSON.stringify(selected):selected[0]??'');
       }}/>{value}{!conditionNames.includes(value)&&' (previously recorded)'}</label>)}
       <small>{conditionNames.length?'Choose one or more conditions.':'No conditions added yet.'} Add choices in this profile’s Conditions section.</small>
-    </fieldset>:profileChoices[k]&&section.key==='medications'?<div key={k}>
+    </fieldset>:profileChoices[k]?<div key={k}>
       <label htmlFor={'medication-'+k}>{title}</label>
       <select id={'medication-'+k} value={fields[k]} onChange={e=>update(k,e.target.value)}>
         <option value="">Choose {profileChoices[k].prompt} (optional)</option>

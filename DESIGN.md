@@ -44,3 +44,9 @@ Indication supports selecting multiple conditions from the current profile using
 Implementation: the existing indication text column stores a JSON string array for multiple selections, plain text for one, and an empty string for none. Display and editing decode arrays without splitting punctuation inside condition names. This preserves existing records without a schema migration; selections remain recorded labels rather than live condition links.
 
 Acceptance: save and reopen two selections (including punctuation), deselect one and verify the remaining legacy-compatible selection persists, then clear all and verify none return. The release browser test exercises these cases.
+
+## Condition editor — approved update
+
+New conditions default to Active. Editing a condition preserves its recorded status, including blank or non-active values. Managing provider is an optional dropdown populated from the current profile’s Care providers; an existing value absent from that list remains available as previously recorded. History provider entry remains unchanged. No database migration is required.
+
+Acceptance: verify Active on new conditions, save a managing provider and reopen to verify both fields, then save Resolved and verify editing preserves that status and provider.
