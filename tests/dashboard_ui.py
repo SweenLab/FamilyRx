@@ -60,6 +60,7 @@ with sync_playwright() as driver:
     route = dashboard.get_by_label("Route",exact=True)
     expect(route).to_have_value("")
     route.select_option("Oral")
+    dashboard.get_by_label("Indication",exact=True).select_option("Dashboard fixture")
     dashboard.get_by_label("Prescriber",exact=True).select_option("Dr Synthetic")
     dashboard.get_by_label("Pharmacy",exact=True).select_option("Fixture Pharmacy")
     dashboard.get_by_label("Morning",exact=True).check()
@@ -79,6 +80,7 @@ with sync_playwright() as driver:
     assert save.value.post_data_json["fields"]["route"] == "Oral"
     assert save.value.post_data_json["fields"]["prescriber"] == "Dr Synthetic"
     assert save.value.post_data_json["fields"]["pharmacy"] == "Fixture Pharmacy"
+    assert save.value.post_data_json["fields"]["indication"] == "Dashboard fixture"
     assert save.value.post_data_json["fields"]["status"] == "Active"
     assert save.value.post_data_json["fields"]["timing"] == "Morning; Evening; With meals"
     assert save.value.post_data_json["fields"]["frequency"] == "Every other morning"

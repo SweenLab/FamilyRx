@@ -42,6 +42,11 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
     }).catch(()=>{});
     return()=>{live=false;};
   },[row,section.key]);
+  const profileChoices:Record<string,{key:string;title:string;prompt:string}>={
+    prescriber:{key:'providers',title:'Care providers',prompt:'a prescriber'},
+    pharmacy:{key:'pharmacies',title:'Pharmacies',prompt:'a pharmacy'},
+    indication:{key:'conditions',title:'Conditions',prompt:'a condition'}
+  };
   const frequencies=['Once a day','Twice a day','As needed'];
   const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
@@ -70,16 +75,16 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>(k==='prescriber'||k==='pharmacy')&&section.key==='medications'?<div key={k}>
+    {orderedFields.map(([k,title])=>profileChoices[k]&&section.key==='medications'?<div key={k}>
       <label htmlFor={'medication-'+k}>{title}</label>
       <select id={'medication-'+k} value={fields[k]} onChange={e=>update(k,e.target.value)}>
-        <option value="">Choose {k==='prescriber'?'a prescriber':'a pharmacy'} (optional)</option>
-        {fields[k]&&!sections.find(s=>s.key===(k==='prescriber'?'providers':'pharmacies'))?.items.some(r=>r.label===fields[k])&&
+        <option value="">Choose {profileChoices[k].prompt} (optional)</option>
+        {fields[k]&&!sections.find(s=>s.key===profileChoices[k].key)?.items.some(r=>r.label===fields[k])&&
           <option value={fields[k]}>{fields[k]} (previously recorded)</option>}
-        {Array.from(new Set(sections.find(s=>s.key===(k==='prescriber'?'providers':'pharmacies'))?.items.map(r=>r.label)??[])).map(name=>
+        {Array.from(new Set(sections.find(s=>s.key===profileChoices[k].key)?.items.map(r=>r.label)??[])).map(name=>
           <option key={name} value={name}>{name}</option>)}
       </select>
-      <small>Add choices in this profile’s {k==='prescriber'?'Care providers':'Pharmacies'} section.</small>
+      <small>Add choices in this profile’s {profileChoices[k].title} section.</small>
     </div>:k==='timing'&&section.key==='medications'?<fieldset key={k} className="timing-options">
       <legend>When to take (select all that apply)</legend>
       {['Morning','Noon','Afternoon','Evening','Bedtime','Before meals','With meals','After meals','On an empty stomach'].map(value=>{
