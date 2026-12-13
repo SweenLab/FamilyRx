@@ -85,6 +85,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
     const [formField]=orderedFields.splice(formIndex,1);
     orderedFields.splice(orderedFields.findIndex(([key])=>key==='dose')+1,0,formField);
   }
+  const liquidMedication=section.key==='medications'&&/\b(solution|suspension|syrup|elixir|liquid|drops)\b/i.test(label+' '+fields.form);
   const matchingForms=formOptions.filter(f=>!f.strength||f.strength===fields.strength);
   const update=(k:string,v:string)=>setFields(f=>({...f,[k]:v}));
   const catalog=section.key==='medications'?'rxnorm':section.key==='conditions'?'icd10cm':'';
@@ -170,6 +171,10 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
         <option value="other">Other route</option>
       </select>
       {customRoute&&<label>Custom route<input maxLength={8000} value={fields.route} onChange={e=>update('route',e.target.value)}/></label>}
+    </div>:k==='dose'&&liquidMedication?<div key={k}>
+      <label htmlFor="prescribed-volume">Prescribed volume (mL)</label>
+      <input id="prescribed-volume" inputMode="decimal" maxLength={8000} placeholder="e.g. 2.5 mL" value={fields.dose} onChange={e=>update('dose',e.target.value)}/>
+      <small>Enter the amount from the prescription in mL.</small>
     </div>:k==='dose'&&section.key==='medications'?<div key={k}>
       <label htmlFor="prescribed-dose">Prescribed dose</label>
       <select id="prescribed-dose" value={customDose?'custom':fields.dose} onChange={e=>{

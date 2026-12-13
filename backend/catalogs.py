@@ -132,12 +132,13 @@ def search(kind,query):
             display=re.sub(r"^NDA[0-9]+\s+", "", label, flags=re.I) if kind=="rxnorm" else label
             parsed=ORAL_SOLID.fullmatch(display) if kind=="rxnorm" else None
             simple=oral_label(display) if parsed else None
-            identity=("group",simple.casefold()) if simple else ("name",display.casefold()) if kind=="rxnorm" else ("code",code)
+            identity=("name",(simple or display).casefold()) if kind=="rxnorm" else ("code",code)
             if identity not in results:
                 if len(results)>=12:
                     continue
                 results[identity]={"code":"" if simple else code,"label":simple or display}
             if parsed:
+                results[identity]["code"]=""
                 form=parsed["form"].capitalize()
                 forms=results[identity].setdefault("forms",[])
                 if not any(item["code"]==code for item in forms):
