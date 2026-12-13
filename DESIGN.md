@@ -72,3 +72,7 @@ Rename Conditions to Medical conditions and Medical and surgical history to Surg
 ## Accessibility and communication removal — approved update
 
 Remove Accessibility and communication from profile navigation. Preserve existing stored entries. Navigation now has 13 buttons including Overview; the four overview panels remain.
+
+## Provider specialty and hospital section — approved updates
+
+Provider Specialty uses a dropdown of common specialties with an Other / custom specialty option. Preserve existing custom values when editing. Preferred hospitals is removed from profile navigation; existing stored entries are preserved. Navigation now has 12 buttons including Overview. Browser acceptance covers saving/reopening standard and custom specialties and absence of removed navigation sections.

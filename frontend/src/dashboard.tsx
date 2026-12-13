@@ -64,6 +64,8 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   const [customReaction,setCustomReaction]=useState('');
   const selectedReactions=multiValues(fields.reaction??'');
   const reactionChoices=Array.from(new Set(['Rash','Hives','Itching','Swelling','Nausea','Vomiting','Diarrhea','Abdominal pain','Dizziness','Headache','Wheezing','Shortness of breath','Anaphylaxis',...multiValues(String(row?.reaction??'')),...selectedReactions]));
+  const specialties=['Primary care','Family medicine','Internal medicine','Pediatrics','Allergy and immunology','Anesthesiology','Cardiology','Dentistry','Dermatology','Emergency medicine','Endocrinology','Gastroenterology','General surgery','Geriatrics','Hematology','Infectious disease','Nephrology','Neurology','Neurosurgery','Obstetrics and gynecology','Oncology','Ophthalmology','Optometry','Orthopedics','Otolaryngology (ENT)','Pain medicine','Physical medicine and rehabilitation','Physical therapy','Podiatry','Psychiatry','Psychology','Pulmonology','Rheumatology','Sleep medicine','Sports medicine','Urology'];
+  const [customSpecialty,setCustomSpecialty]=useState(Boolean(row?.specialty&&!specialties.includes(String(row.specialty))));
   const frequencies=['Once a day','Twice a day','As needed'];
   const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
@@ -92,7 +94,16 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='reaction'&&section.key==='allergies'?<fieldset key={k} className="timing-options">
+    {orderedFields.map(([k,title])=>k==='specialty'&&section.key==='providers'?<div key={k}>
+      <label htmlFor="provider-specialty">Specialty</label>
+      <select id="provider-specialty" value={customSpecialty?'other':fields.specialty} onChange={e=>{
+        const value=e.target.value;setCustomSpecialty(value==='other');update('specialty',value==='other'?'':value);
+      }}><option value="">Choose a specialty (optional)</option>
+        {specialties.map(value=><option key={value}>{value}</option>)}
+        <option value="other">Other / custom specialty</option>
+      </select>
+      {customSpecialty&&<label>Custom specialty<input maxLength={8000} value={fields.specialty} onChange={e=>update('specialty',e.target.value)}/></label>}
+    </div>:k==='reaction' &&section.key==='allergies'?<fieldset key={k} className="timing-options">
       <legend>Reaction (select all that apply)</legend>
       {reactionChoices.map(value=><label key={value}><input type="checkbox" checked={selectedReactions.includes(value)} onChange={e=>{
         const selected=e.target.checked?[...selectedReactions,value]:selectedReactions.filter(v=>v!==value);
@@ -189,7 +200,6 @@ const sectionsUI: Record<string, [string, string]> = {
   devices: ['device', 'Medical information'],
   providers: ['provider', 'Care team and contacts'],
   pharmacies: ['pharmacy', 'Care team and contacts'],
-  hospitals: ['hospital', 'Care team and contacts'],
   contacts: ['emergency contact', 'Care team and contacts'],
   insurance: ['insurance policy', 'Planning and notes'],
   directives: ['directive', 'Planning and notes'],
@@ -237,7 +247,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
     if(view)heading.current?.focus();
     else opener.current?.focus();
   },[view]);
-  const visibleSections=data?.sections.filter(s=>!['precautions','accessibility'].includes(s.key))??[];
+  const visibleSections=data?.sections.filter(s=>!['precautions','accessibility','hospitals'].includes(s.key))??[];
   const section=visibleSections.find(s=>s.key===view?.key);
   function open(event:React.MouseEvent<HTMLButtonElement>,key:string,mode:'list'|'add'){
     setMenuOpen(false);
