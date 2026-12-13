@@ -11,7 +11,7 @@ type Member = {id:number; first_name:string; last_name:string; relationship:stri
 type Screen = 'loading'|'setup'|'login'|'home'|'settings'|'error';
 function Field({name,label,type='text',required=true}:{name:string;label:string;type?:string;required?:boolean}) {
   return <div><Label htmlFor={name}>{label}</Label><input id={name} name={name} type={type} required={required}
-    minLength={name==='password'?12:undefined} maxLength={name==='username'?80:type==='password'?256:100}/></div>;
+    minLength={name==='password'?6:undefined} maxLength={name==='username'?80:type==='password'?256:100}/></div>;
 }
 type Account = {id:number; username:string; role:'admin'|'user'; home_member_id:number|null; grants?:Record<string,string>};
 type Values = Record<string,string>;
@@ -25,7 +25,7 @@ function MemberFields({member}:{member?:Member}){
 }
 function AccountFields({account,members}:{account?:Account;members:Member[]}){
   const [role,setRole]=useState(account?.role??'user');
-  return <>{!account&&<><Field name="username" label="Username"/><Field name="password" label="Password (12 or more characters)" type="password"/>
+  return <>{!account&&<><Field name="username" label="Username"/><Field name="password" label="Password (6 or more characters)" type="password"/>
     <label>Account type<select name="role" value={role} onChange={e=>setRole(e.target.value as Account['role'])}><option value="user">Standard user</option><option value="admin">Administrator</option></select></label></>}
     <label>Linked profile (opens at sign-in)<select name="home" defaultValue={account?.home_member_id??''}><option value="">No linked profile</option>
       {members.map(m=><option value={m.id} key={m.id}>{nameOf(m)}</option>)}</select></label>

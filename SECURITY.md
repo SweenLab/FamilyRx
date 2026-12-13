@@ -43,3 +43,5 @@ Admin may manage other users' sessions; viewer and writer may manage their own a
 ## Shared provider and pharmacy authorization — approved
 
 Administrators edit and archive shared provider and pharmacy entries, including names, addresses and telephone numbers. Within an assigned RW profile, a caregiver may create a provider or pharmacy, link a visible entry, change the preferred pharmacy, edit profile-specific notes or remove a link. RO users may view and export authorized information. Directory suggestions, counts and edit messages must never reveal another inaccessible profile’s associations. Enforce this distinction on direct API writes as well as in the editor.
+
+Current runnable release accepts passwords from 6 to 256 characters for initial administrator setup and new logins. Existing longer passwords continue to work. This is a user-approved temporary minimum; Argon2id hashing remains in place.

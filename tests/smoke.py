@@ -27,6 +27,7 @@ keys = re.findall(r"FamilyRx setup key: ([A-Za-z0-9_-]{43})", logs)
 if sys.argv[1]=="initial":
     assert not call("setup/status")["initialized"]
     assert len(keys) == 1
+    call("setup/admin",{**creds,"password":"short","setup_key":keys[0]},422)
     call("setup/admin",{**creds,"setup_key":"wrong"},403)
     call("setup/admin",{**creds,"setup_key":keys[0]},201)
 else:
@@ -46,7 +47,8 @@ if sys.argv[1]=="restored":
     first = call("members")[0]["id"]
     second = call("members",{"first_name":"Second","last_name":"Fixture"},201)["id"]
     call(f"admin/users/{admin['id']}/links", {"home_member_id":first})
-    viewer = {"username":"fixture_user","password":"synthetic-user-only"}
+    viewer = {"username":"fixture_user","password":"sixsix"}
+    call("admin/users",{**viewer,"password":"short","home_member_id":second,"grants":{second:"ro"}},422)
     uid = call("admin/users",{**viewer,"home_member_id":second,"grants":{second:"ro"}},201)["id"]
     call("auth/logout",{})
     call("auth/login",viewer)

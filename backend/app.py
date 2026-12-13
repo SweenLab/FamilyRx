@@ -70,7 +70,7 @@ async def protect(request: Request, call_next):
 
 class Credentials(BaseModel):
     username: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=6, max_length=256)
 
 class Bootstrap(Credentials):
     setup_key: str = Field(max_length=256)
