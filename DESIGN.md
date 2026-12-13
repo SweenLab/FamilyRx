@@ -36,3 +36,11 @@ Dashboard: profile cards, names/photos, counts of medications/conditions/allergi
 Label profile actions by their effect, such as “Change preferred pharmacy.” Identify shared contact edits as administrator actions without naming other members who use the entry.
 
 Whenever current medications are selected, show each held prescription once in a **Temporarily held** group immediately after active medications, including in emergency and reconciliation summaries. Label each entry **On hold** on screen, in print and in PDF. Show its hold date and recorded reason when available. Label retained dosing instructions **Regimen before hold**. Any recorded review or planned restart date is informational. Only an explicit status change by an authorized RW user or administrator can reactivate the prescription.
+
+## Medication indications — approved update
+
+Indication supports selecting multiple conditions from the current profile using labeled checkboxes. Existing recorded text remains selected, including text no longer present in Conditions. Users may deselect any or all indications. Choices never include another profile’s conditions.
+
+Implementation: the existing indication text column stores a JSON string array for multiple selections, plain text for one, and an empty string for none. Display and editing decode arrays without splitting punctuation inside condition names. This preserves existing records without a schema migration; selections remain recorded labels rather than live condition links.
+
+Acceptance: save and reopen two selections (including punctuation), deselect one and verify the remaining legacy-compatible selection persists, then clear all and verify none return. The release browser test exercises these cases.

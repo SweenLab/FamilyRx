@@ -1,4 +1,5 @@
 """Exercise shipped dashboard in Chromium against the synthetic smoke-test installation."""
+import json
 from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as driver:
@@ -26,6 +27,10 @@ with sync_playwright() as driver:
         expect(dashboard.locator("strong").filter(has_text="Dashboard fixture")).to_be_visible()
         expect(dashboard.get_by_role("button",name="Back to dashboard")).to_have_count(0)
         nav.get_by_role("button",name="Overview",exact=True).click()
+    dashboard.get_by_role("button", name="Add condition", exact=True).click()
+    dashboard.get_by_label("Condition name",exact=True).fill("Second fixture; with punctuation")
+    dashboard.get_by_role("button",name="Save entry").click()
+    expect(dashboard.locator("strong").filter(has_text="Second fixture; with punctuation")).to_be_visible()
     for section_name, field, person in [("Care providers","Provider name","Dr Synthetic"),("Pharmacies","Pharmacy name","Fixture Pharmacy")]:
         nav.get_by_role("button",name=section_name,exact=True).click()
         dashboard.get_by_role("button",name="Add provider" if section_name=="Care providers" else "Add pharmacy",exact=True).click()
@@ -60,7 +65,9 @@ with sync_playwright() as driver:
     route = dashboard.get_by_label("Route",exact=True)
     expect(route).to_have_value("")
     route.select_option("Oral")
-    dashboard.get_by_label("Indication",exact=True).select_option("Dashboard fixture")
+    indications = dashboard.get_by_role("group",name="Indication (select all that apply)")
+    indications.get_by_label("Dashboard fixture",exact=True).check()
+    indications.get_by_label("Second fixture; with punctuation",exact=True).check()
     dashboard.get_by_label("Prescriber",exact=True).select_option("Dr Synthetic")
     dashboard.get_by_label("Pharmacy",exact=True).select_option("Fixture Pharmacy")
     dashboard.get_by_label("Morning",exact=True).check()
@@ -80,12 +87,28 @@ with sync_playwright() as driver:
     assert save.value.post_data_json["fields"]["route"] == "Oral"
     assert save.value.post_data_json["fields"]["prescriber"] == "Dr Synthetic"
     assert save.value.post_data_json["fields"]["pharmacy"] == "Fixture Pharmacy"
-    assert save.value.post_data_json["fields"]["indication"] == "Dashboard fixture"
+    assert json.loads(save.value.post_data_json["fields"]["indication"]) == ["Dashboard fixture", "Second fixture; with punctuation"]
     assert save.value.post_data_json["fields"]["status"] == "Active"
     assert save.value.post_data_json["fields"]["timing"] == "Morning; Evening; With meals"
     assert save.value.post_data_json["fields"]["frequency"] == "Every other morning"
     expect(dashboard.get_by_text(match["label"],exact=True)).to_be_visible()
 
+    medication = dashboard.get_by_role("listitem").filter(has=page.locator("strong",has_text=match["label"]))
+    medication.get_by_role("button",name="Edit entry").click()
+    indications = dashboard.get_by_role("group",name="Indication (select all that apply)")
+    expect(indications.get_by_label("Dashboard fixture",exact=True)).to_be_checked()
+    expect(indications.get_by_label("Second fixture; with punctuation",exact=True)).to_be_checked()
+    indications.get_by_label("Second fixture; with punctuation",exact=True).uncheck()
+    dashboard.get_by_role("button",name="Save entry").click()
+    medication.get_by_role("button",name="Edit entry").click()
+    # The single-selection encoding is identical to existing legacy records.
+    expect(indications.get_by_label("Dashboard fixture",exact=True)).to_be_checked()
+    expect(indications.get_by_label("Second fixture; with punctuation",exact=True)).not_to_be_checked()
+    indications.get_by_label("Dashboard fixture",exact=True).uncheck()
+    dashboard.get_by_role("button",name="Save entry").click()
+    medication.get_by_role("button",name="Edit entry").click()
+    expect(indications.get_by_role("checkbox",checked=True)).to_have_count(0)
+    dashboard.get_by_role("button",name="Cancel",exact=True).click()
     nav.get_by_role("button",name="Overview",exact=True).click()
     page.set_viewport_size({"width":390,"height":844})
     expect(dashboard.get_by_role("article",name="Medications",exact=True)).to_be_visible()

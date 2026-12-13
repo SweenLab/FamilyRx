@@ -27,6 +27,16 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
   return <div><label>{label}<input value={value} required={required} maxLength={500} autoComplete="off" onChange={e=>{onChange(e.target.value);setSearch(true);}}/></label>
     {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label}{kind!=='rxnorm'&&' · '+m.code}</button></li>)}</ul>}</div>;
 }
+// Multiple indications use a JSON array in the existing text column. Legacy text stays one selection.
+function indicationValues(value:string):string[]{
+  if(!value)return [];
+  try{
+    const parsed:unknown=JSON.parse(value);
+    if(Array.isArray(parsed)&&parsed.every(v=>typeof v==='string'))return Array.from(new Set(parsed));
+  }catch{}
+  return [value];
+}
+function indicationText(value:string){return indicationValues(value).join('; ');}
 function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[];section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??(!row&&section.key==='medications'&&k==='status'?'Active':''))])));
@@ -44,9 +54,11 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   },[row,section.key]);
   const profileChoices:Record<string,{key:string;title:string;prompt:string}>={
     prescriber:{key:'providers',title:'Care providers',prompt:'a prescriber'},
-    pharmacy:{key:'pharmacies',title:'Pharmacies',prompt:'a pharmacy'},
-    indication:{key:'conditions',title:'Conditions',prompt:'a condition'}
+    pharmacy:{key:'pharmacies',title:'Pharmacies',prompt:'a pharmacy'}
   };
+  const selectedIndications=indicationValues(fields.indication??'');
+  const conditionNames=Array.from(new Set(sections.find(s=>s.key==='conditions')?.items.map(r=>r.label)??[]));
+  const indicationChoices=Array.from(new Set([...conditionNames,...indicationValues(String(row?.indication??'')),...selectedIndications]));
   const frequencies=['Once a day','Twice a day','As needed'];
   const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
@@ -75,7 +87,14 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>profileChoices[k]&&section.key==='medications'?<div key={k}>
+    {orderedFields.map(([k,title])=>k==='indication'&&section.key==='medications'?<fieldset key={k} className="timing-options">
+      <legend>Indication (select all that apply)</legend>
+      {indicationChoices.map(value=><label key={value}><input type="checkbox" checked={selectedIndications.includes(value)} onChange={e=>{
+        const selected=e.target.checked?[...selectedIndications,value]:selectedIndications.filter(v=>v!==value);
+        update('indication',selected.length>1?JSON.stringify(selected):selected[0]??'');
+      }}/>{value}{!conditionNames.includes(value)&&' (previously recorded)'}</label>)}
+      <small>{conditionNames.length?'Choose one or more conditions.':'No conditions added yet.'} Add choices in this profile’s Conditions section.</small>
+    </fieldset>:profileChoices[k]&&section.key==='medications'?<div key={k}>
       <label htmlFor={'medication-'+k}>{title}</label>
       <select id={'medication-'+k} value={fields[k]} onChange={e=>update(k,e.target.value)}>
         <option value="">Choose {profileChoices[k].prompt} (optional)</option>
@@ -250,7 +269,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
       {view.mode==='list'?<>
         {section.items.length===0?<p>No entries recorded.</p>:<ul>{section.items.map(r=><li key={r.id}>
           <strong>{r.label}</strong>{section.key!=='medications'&&r.catalog_code&&<small>{r.catalog_code}</small>}
-          <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{r[f]}</dd></div>)}</dl>
+          <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{section.key==='medications'&&f==='indication'?indicationText(String(r[f])):r[f]}</dd></div>)}</dl>
           {writable&&<button className="secondary" onClick={()=>{setNotice('');setView({key:section.key,mode:'edit',row:r});}}>Edit entry</button>}
         </li>)}</ul>}</>:
         <Editor key={section.key+':'+view.row?.id} section={section} options={data.options} sections={data.sections} row={view.row}
