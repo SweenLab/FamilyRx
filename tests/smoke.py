@@ -44,7 +44,12 @@ assert b'id="root"' in client.open(base).read()
 if sys.argv[1]=="restored":
     call("auth/login",creds)
     admin = call("auth/me")
-    first = call("members")[0]["id"]
+    first_profile = call("members")[0]
+    assert first_profile["dob"] == "" and first_profile["blood_type"] == ""
+    first = first_profile["id"]
+    call(f"members/{first}/edit",{"first_name":"Test","last_name":"Fixture","dob":"2099-01-01","blood_type":"A+"},422)
+    call(f"members/{first}/edit",{"first_name":"Test","last_name":"Fixture","dob":"1990-02-03","blood_type":"O+"})
+    assert next(m for m in call("members") if m["id"]==first)["blood_type"] == "O+"
     second = call("members",{"first_name":"Second","last_name":"Fixture"},201)["id"]
     call(f"admin/users/{admin['id']}/links", {"home_member_id":first})
     viewer = {"username":"fixture_user","password":"sixsix"}

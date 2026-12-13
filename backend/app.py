@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 import time
 from contextlib import asynccontextmanager, contextmanager
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -16,7 +17,7 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("FAMILYRX_DATA", "/data"))
@@ -79,6 +80,20 @@ class Member(BaseModel):
     first_name: str = Field(min_length=1, max_length=100, pattern=r"\S")
     last_name: str = Field(min_length=1, max_length=100, pattern=r"\S")
     relationship: str = Field(default="", max_length=100)
+    dob: str = ""
+    blood_type: str = Field(default="", pattern=r"^(|A\+|A-|B\+|B-|AB\+|AB-|O\+|O-)$")
+
+    @field_validator("dob")
+    @classmethod
+    def valid_dob(cls, value: str) -> str:
+        if value:
+            try:
+                parsed = date.fromisoformat(value)
+            except ValueError:
+                raise ValueError("Enter a valid date of birth") from None
+            if parsed.isoformat() != value or parsed > date.today():
+                raise ValueError("Enter a valid past date of birth")
+        return value
 
 def now():
     return int(time.time())
@@ -163,7 +178,7 @@ def members(request: Request):
 def add_member(data: Member, request: Request):
     with database() as db:
         user = require_admin(db, request)
-        cur = db.execute("INSERT INTO members(first_name,last_name,relationship) VALUES(?,?,?)", (data.first_name.strip(), data.last_name.strip(), data.relationship.strip()))
+        cur = db.execute("INSERT INTO members(first_name,last_name,relationship,dob,blood_type) VALUES(?,?,?,?,?)", (data.first_name.strip(), data.last_name.strip(), data.relationship.strip(),data.dob,data.blood_type))
         audit(db, "member_created", user["id"])
         return {"id": cur.lastrowid}
 
@@ -253,8 +268,8 @@ def edit_member(mid: int, data: Member, request: Request):
             raise HTTPException(404, "Profile not found")
         if target["access"]!="rw":
             raise HTTPException(403, "Read-only profile")
-        db.execute("UPDATE members SET first_name=?, last_name=?, relationship=? WHERE id=?",
-                   (data.first_name.strip(),data.last_name.strip(),data.relationship.strip(),mid))
+        db.execute("UPDATE members SET first_name=?, last_name=?, relationship=?, dob=?, blood_type=? WHERE id=?",
+                   (data.first_name.strip(),data.last_name.strip(),data.relationship.strip(),data.dob,data.blood_type,mid))
         db.execute("INSERT INTO member_search(member_search) VALUES('rebuild')")
         audit(db,"profile_updated",user["id"])
         return {"id":mid}

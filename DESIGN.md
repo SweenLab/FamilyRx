@@ -80,3 +80,7 @@ Provider Specialty uses a dropdown of common specialties with an Other / custom 
 ## Emergency contact relationship — approved update
 
 Relationship uses a dropdown of common family, friend, and caregiver relationships plus Other / enter my own. Existing custom relationships reopen in the custom text field without loss. Selection is optional. Browser acceptance covers saving and reopening both a listed relationship and custom text.
+
+## Profile identity and navigation — approved update
+
+Profiles have optional date of birth and blood type. Display recorded values directly below the profile name. Blood type is chosen from A+, A-, B+, B-, AB+, AB-, O+, O-. Validate the date and reject future dates. Profile creation and editing live in Settings, respecting existing read/write permissions; account and catalog administration remain admin only. The dashboard offers Switch profiles only when another profile is accessible. Remove the Other accessible profiles disclosure and the dashboard Edit profile action. Existing profile records gain empty optional columns through migration 0005.
