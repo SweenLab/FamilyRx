@@ -50,3 +50,9 @@ Acceptance: save and reopen two selections (including punctuation), deselect one
 New conditions default to Active. Editing a condition preserves its recorded status, including blank or non-active values. Managing provider is an optional dropdown populated from the current profile’s Care providers; an existing value absent from that list remains available as previously recorded. History provider entry remains unchanged. No database migration is required.
 
 Acceptance: verify Active on new conditions, save a managing provider and reopen to verify both fields, then save Resolved and verify editing preserves that status and provider.
+
+## Allergies and intolerances — approved field updates
+
+Use Allergen instead of Substance and Status instead of Allergy status. Classification and Severity no longer offer Unknown for new selections. Preserve previously recorded Unknown values on edit without making them newly selectable. Reaction offers common reaction checkboxes plus a custom reaction entry; multiple selections use the same text/JSON compatibility encoding as medication indications. Existing reaction text remains selectable. Do not infer reaction severity or status.
+
+Acceptance: verify labels and available options, save/reopen multiple reactions including custom text with punctuation, and clear all selections. Render readable reactions in both lists and overview.

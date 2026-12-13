@@ -27,8 +27,8 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
   return <div><label>{label}<input value={value} required={required} maxLength={500} autoComplete="off" onChange={e=>{onChange(e.target.value);setSearch(true);}}/></label>
     {matches.length>0&&<ul aria-label={label+' suggestions'}>{matches.map((m,i)=><li key={m.code+i}><button type="button" className="secondary" onClick={()=>{onPick(m);setSearch(false);setMatches([]);}}>{m.label}{kind!=='rxnorm'&&' · '+m.code}</button></li>)}</ul>}</div>;
 }
-// Multiple indications use a JSON array in the existing text column. Legacy text stays one selection.
-function indicationValues(value:string):string[]{
+// Multi-select fields use JSON arrays in existing text columns. Legacy text stays one selection.
+function multiValues(value:string):string[]{
   if(!value)return [];
   try{
     const parsed:unknown=JSON.parse(value);
@@ -36,7 +36,7 @@ function indicationValues(value:string):string[]{
   }catch{}
   return [value];
 }
-function indicationText(value:string){return indicationValues(value).join('; ');}
+function multiText(value:string){return multiValues(value).join('; ');}
 function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[];section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??(!row&&['medications','conditions'].includes(section.key)&&k==='status'?'Active':''))])));
@@ -58,9 +58,12 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
     prescriber:{key:'providers',title:'Care providers',prompt:'a prescriber'},
     pharmacy:{key:'pharmacies',title:'Pharmacies',prompt:'a pharmacy'}
   }:{};
-  const selectedIndications=indicationValues(fields.indication??'');
+  const selectedIndications=multiValues(fields.indication??'');
   const conditionNames=Array.from(new Set(sections.find(s=>s.key==='conditions')?.items.map(r=>r.label)??[]));
-  const indicationChoices=Array.from(new Set([...conditionNames,...indicationValues(String(row?.indication??'')),...selectedIndications]));
+  const indicationChoices=Array.from(new Set([...conditionNames,...multiValues(String(row?.indication??'')),...selectedIndications]));
+  const [customReaction,setCustomReaction]=useState('');
+  const selectedReactions=multiValues(fields.reaction??'');
+  const reactionChoices=Array.from(new Set(['Rash','Hives','Itching','Swelling','Nausea','Vomiting','Diarrhea','Abdominal pain','Dizziness','Headache','Wheezing','Shortness of breath','Anaphylaxis',...multiValues(String(row?.reaction??'')),...selectedReactions]));
   const frequencies=['Once a day','Twice a day','As needed'];
   const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
@@ -89,7 +92,18 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='indication'&&section.key==='medications'?<fieldset key={k} className="timing-options">
+    {orderedFields.map(([k,title])=>k==='reaction'&&section.key==='allergies'?<fieldset key={k} className="timing-options">
+      <legend>Reaction (select all that apply)</legend>
+      {reactionChoices.map(value=><label key={value}><input type="checkbox" checked={selectedReactions.includes(value)} onChange={e=>{
+        const selected=e.target.checked?[...selectedReactions,value]:selectedReactions.filter(v=>v!==value);
+        update('reaction',selected.length>1?JSON.stringify(selected):selected[0]??'');
+      }}/>{value}</label>)}
+      <div><label>Other reaction<input maxLength={500} value={customReaction} onChange={e=>setCustomReaction(e.target.value)}/></label>
+        <button type="button" className="secondary" disabled={!customReaction.trim()} onClick={()=>{
+          const selected=Array.from(new Set([...selectedReactions,customReaction.trim()]));
+          update('reaction',selected.length>1?JSON.stringify(selected):selected[0]??'');setCustomReaction('');
+        }}>Add reaction</button></div>
+    </fieldset>:k==='indication' &&section.key==='medications'?<fieldset key={k} className="timing-options">
       <legend>Indication (select all that apply)</legend>
       {indicationChoices.map(value=><label key={value}><input type="checkbox" checked={selectedIndications.includes(value)} onChange={e=>{
         const selected=e.target.checked?[...selectedIndications,value]:selectedIndications.filter(v=>v!==value);
@@ -160,7 +174,9 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
         <option value="other">Other form</option></select>
       {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>update('form',e.target.value)}/></label>}
     </div>:k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
-      <label key={k}>{title}{options[title]?<select aria-label={title} value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">Unspecified</option>{options[title].map(v=><option key={v}>{v}</option>)}</select>:
+      <label key={k}>{title}{options[title]?<select aria-label={title} value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">{section.key==='allergies'?'Choose '+title.toLowerCase()+' (optional)':'Unspecified'}</option>
+          {section.key==='allergies'&&['classification','severity'].includes(k)&&fields[k]==='Unknown'&&<option value="Unknown" disabled>Previously recorded as unknown</option>}
+          {options[title].filter(v=>!(section.key==='allergies'&&['classification','severity'].includes(k)&&v==='Unknown')).map(v=><option key={v}>{v}</option>)}</select>:
         <input maxLength={8000} value={fields[k]} onChange={e=>update(k,e.target.value)}/>}</label>)}
     {error&&<p role="alert">{error}</p>}<div><button disabled={busy}>Save entry</button><button className="secondary" type="button" onClick={cancel}>Cancel</button></div>
   </form>;
@@ -200,7 +216,7 @@ function OverviewRecords({section}:{section:Section}){
     {title&&<h4>{title}</h4>}
     <ul className="overview-records">{rows.slice(0,4).map(r=>{
       const info=medication?[r.strength,r.dose,r.route,r.frequency].filter(Boolean).join(' · '):
-        [r.severity,r.reaction,r.status,r.details,r.phone].filter(Boolean).join(' · ');
+        [r.severity,section.key==='allergies'?multiText(String(r.reaction??'')):r.reaction,r.status,r.details,r.phone].filter(Boolean).join(' · ');
       return <li key={r.id}><strong>{r.label}</strong>{r.status==='On hold'&&medication&&<small>On hold{r.hold?' · '+r.hold:''}</small>}
         {info&&<small>{medication&&r.status==='On hold'?'Regimen before hold: ':''}{info}</small>}</li>;
     })}</ul>{rows.length>4&&<small>{rows.length-4} more in this section</small>}
@@ -271,7 +287,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
       {view.mode==='list'?<>
         {section.items.length===0?<p>No entries recorded.</p>:<ul>{section.items.map(r=><li key={r.id}>
           <strong>{r.label}</strong>{section.key!=='medications'&&r.catalog_code&&<small>{r.catalog_code}</small>}
-          <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{section.key==='medications'&&f==='indication'?indicationText(String(r[f])):r[f]}</dd></div>)}</dl>
+          <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{((section.key==='medications'&&f==='indication')||(section.key==='allergies'&&f==='reaction'))?multiText(String(r[f])):r[f]}</dd></div>)}</dl>
           {writable&&<button className="secondary" onClick={()=>{setNotice('');setView({key:section.key,mode:'edit',row:r});}}>Edit entry</button>}
         </li>)}</ul>}</>:
         <Editor key={section.key+':'+view.row?.id} section={section} options={data.options} sections={data.sections} row={view.row}
