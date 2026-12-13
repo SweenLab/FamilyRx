@@ -60,3 +60,7 @@ Acceptance: verify labels and available options, save/reopen multiple reactions 
 ## Allergy status removal — approved update
 
 Remove Status from allergy/intolerance add and edit forms, record details, and overview cards. Preserve existing status data in storage and when editing another field. New records have no default status. Medication and condition status controls are unchanged.
+
+## Critical precautions removal — approved update
+
+Remove the Critical precautions section from profile navigation and the overview. Existing stored entries remain intact; this interface change does not delete medical records or alter other sections. Acceptance: navigation has 14 buttons including Overview, overview has four panels, and neither exposes Critical precautions.

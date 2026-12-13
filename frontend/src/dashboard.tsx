@@ -185,7 +185,6 @@ const sectionsUI: Record<string, [string, string]> = {
   medications: ['medication', 'Medical information'],
   conditions: ['condition', 'Medical information'],
   allergies: ['allergy or intolerance', 'Medical information'],
-  precautions: ['precaution', 'Medical information'],
   history: ['medical event', 'Medical information'],
   devices: ['device', 'Medical information'],
   accessibility: ['accessibility need', 'Medical information'],
@@ -200,9 +199,9 @@ const sectionsUI: Record<string, [string, string]> = {
 
 type SectionView = {key:string; mode:'list'|'add'|'edit'; row?:Row};
 const sectionIcons:Record<string,typeof Pill> = {
-  medications:Pill, conditions:HeartPulse, allergies:ShieldAlert, precautions:ShieldAlert, contacts:Phone
+  medications:Pill, conditions:HeartPulse, allergies:ShieldAlert, contacts:Phone
 };
-const overviewKeys=['medications','allergies','precautions','conditions','contacts'];
+const overviewKeys=['medications','allergies','conditions','contacts'];
 function OverviewRecords({section}:{section:Section}){
   const medication=section.key==='medications';
   const items=section.items.filter(row=>!medication||row.status!=='Discontinued');
@@ -239,7 +238,8 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
     if(view)heading.current?.focus();
     else opener.current?.focus();
   },[view]);
-  const section=data?.sections.find(s=>s.key===view?.key);
+  const visibleSections=data?.sections.filter(s=>s.key!=='precautions')??[];
+  const section=visibleSections.find(s=>s.key===view?.key);
   function open(event:React.MouseEvent<HTMLButtonElement>,key:string,mode:'list'|'add'){
     setMenuOpen(false);
     opener.current=event.currentTarget;
@@ -251,9 +251,9 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
     <aside id="profile-navigation" className={'profile-navigation'+(menuOpen?' is-open':'')}>
       <nav aria-label="Profile sections">
         <button aria-current={!view?'page':undefined} onClick={()=>{setView(null);setMenuOpen(false);setNotice('');}}><LayoutDashboard size={17}/>Overview</button>
-        {data&&Array.from(new Set(data.sections.map(s=>sectionsUI[s.key][1]))).map(group=><div key={group}>
+        {data&&Array.from(new Set(visibleSections.map(s=>sectionsUI[s.key][1]))).map(group=><div key={group}>
           <h3>{group}</h3>
-          {data.sections.filter(s=>sectionsUI[s.key][1]===group).map(s=>{
+          {visibleSections.filter(s=>sectionsUI[s.key][1]===group).map(s=>{
             const Icon=sectionIcons[s.key]??ClipboardList;
             return <button key={s.key} aria-current={view?.key===s.key?'page':undefined} onClick={e=>open(e,s.key,'list')}><Icon size={16}/>{s.title}</button>;
           })}

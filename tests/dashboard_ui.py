@@ -13,8 +13,10 @@ with sync_playwright() as driver:
     page.get_by_role("button", name="Sign in").click()
     dashboard = page.get_by_role("region", name="Medical dashboard")
     nav = dashboard.get_by_role("navigation",name="Profile sections")
-    expect(nav.get_by_role("button")).to_have_count(15)
-    expect(dashboard.get_by_role("article")).to_have_count(5)
+    expect(nav.get_by_role("button")).to_have_count(14)
+    expect(nav.get_by_role("button",name="Critical precautions",exact=True)).to_have_count(0)
+    expect(dashboard.get_by_role("article")).to_have_count(4)
+    expect(dashboard.get_by_role("article",name="Critical precautions",exact=True)).to_have_count(0)
     for section_button in nav.get_by_role("button").all()[1:]:
         name = section_button.inner_text()
         section_button.click()
