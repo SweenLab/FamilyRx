@@ -136,7 +136,7 @@ with sync_playwright() as driver:
         expect(dashboard.get_by_label(field,exact=True).locator('option[value="Unknown"]')).to_have_count(0)
     dashboard.get_by_label("Classification",exact=True).select_option("Allergy")
     dashboard.get_by_label("Severity",exact=True).select_option("Mild")
-    dashboard.get_by_label("Status",exact=True).select_option("Confirmed")
+    expect(dashboard.get_by_label("Status",exact=True)).to_have_count(0)
     reactions = dashboard.get_by_role("group",name="Reaction (select all that apply)")
     reactions.get_by_label("Rash",exact=True).check()
     reactions.get_by_label("Itching",exact=True).check()

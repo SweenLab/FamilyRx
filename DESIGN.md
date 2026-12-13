@@ -56,3 +56,7 @@ Acceptance: verify Active on new conditions, save a managing provider and reopen
 Use Allergen instead of Substance and Status instead of Allergy status. Classification and Severity no longer offer Unknown for new selections. Preserve previously recorded Unknown values on edit without making them newly selectable. Reaction offers common reaction checkboxes plus a custom reaction entry; multiple selections use the same text/JSON compatibility encoding as medication indications. Existing reaction text remains selectable. Do not infer reaction severity or status.
 
 Acceptance: verify labels and available options, save/reopen multiple reactions including custom text with punctuation, and clear all selections. Render readable reactions in both lists and overview.
+
+## Allergy status removal — approved update
+
+Remove Status from allergy/intolerance add and edit forms, record details, and overview cards. Preserve existing status data in storage and when editing another field. New records have no default status. Medication and condition status controls are unchanged.

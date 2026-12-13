@@ -70,7 +70,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   const [customRoute,setCustomRoute]=useState(Boolean(row?.route&&!routes.includes(String(row.route))));
   const doseChoices=['1/4','1/2','1','2','3','4','5'];
   const [customDose,setCustomDose]=useState(Boolean(row?.dose&&!doseChoices.includes(String(row.dose))));
-  const orderedFields=Object.entries(section.fields);
+  const orderedFields=Object.entries(section.fields).filter(([key])=>!(section.key==='allergies'&&key==='status'));
   if(section.key==='medications'){
     const timingIndex=orderedFields.findIndex(([key])=>key==='timing');
     if(timingIndex>=0){
@@ -216,7 +216,7 @@ function OverviewRecords({section}:{section:Section}){
     {title&&<h4>{title}</h4>}
     <ul className="overview-records">{rows.slice(0,4).map(r=>{
       const info=medication?[r.strength,r.dose,r.route,r.frequency].filter(Boolean).join(' · '):
-        [r.severity,section.key==='allergies'?multiText(String(r.reaction??'')):r.reaction,r.status,r.details,r.phone].filter(Boolean).join(' · ');
+        [r.severity,section.key==='allergies'?multiText(String(r.reaction??'')):r.reaction,section.key==='allergies'?'':r.status,r.details,r.phone].filter(Boolean).join(' · ');
       return <li key={r.id}><strong>{r.label}</strong>{r.status==='On hold'&&medication&&<small>On hold{r.hold?' · '+r.hold:''}</small>}
         {info&&<small>{medication&&r.status==='On hold'?'Regimen before hold: ':''}{info}</small>}</li>;
     })}</ul>{rows.length>4&&<small>{rows.length-4} more in this section</small>}
@@ -287,7 +287,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
       {view.mode==='list'?<>
         {section.items.length===0?<p>No entries recorded.</p>:<ul>{section.items.map(r=><li key={r.id}>
           <strong>{r.label}</strong>{section.key!=='medications'&&r.catalog_code&&<small>{r.catalog_code}</small>}
-          <dl>{Object.entries(section.fields).filter(([f])=>r[f]).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{((section.key==='medications'&&f==='indication')||(section.key==='allergies'&&f==='reaction'))?multiText(String(r[f])):r[f]}</dd></div>)}</dl>
+          <dl>{Object.entries(section.fields).filter(([f])=>r[f]&&!(section.key==='allergies'&&f==='status')).map(([f,label])=><div key={f}><dt>{label}</dt><dd>{((section.key==='medications'&&f==='indication')||(section.key==='allergies'&&f==='reaction'))?multiText(String(r[f])):r[f]}</dd></div>)}</dl>
           {writable&&<button className="secondary" onClick={()=>{setNotice('');setView({key:section.key,mode:'edit',row:r});}}>Edit entry</button>}
         </li>)}</ul>}</>:
         <Editor key={section.key+':'+view.row?.id} section={section} options={data.options} sections={data.sections} row={view.row}
