@@ -53,13 +53,13 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
     {Object.entries(section.fields).map(([k,title])=>k==='form'&&formOptions.length>0?<div key={k}>
-      <label>Form<select value={customForm?'other':fields.form} onChange={e=>{
+      <label htmlFor="medication-form">Form</label><select id="medication-form" value={customForm?'other':fields.form} onChange={e=>{
         const value=e.target.value;setCustomForm(value==='other');update('form',value==='other'?'':value);
         const exact=formOptions.filter(f=>f.label===value);
         setCode(exact.length===1?exact[0].code:'');
       }}><option value="">Choose a form (optional)</option>
         {Array.from(new Set(formOptions.map(f=>f.label))).sort().map(f=><option key={f}>{f}</option>)}
-        <option value="other">Other form</option></select></label>
+        <option value="other">Other form</option></select>
       {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>update('form',e.target.value)}/></label>}
     </div>:k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
       <label key={k}>{title}{options[title]?<select value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">Unspecified</option>{options[title].map(v=><option key={v}>{v}</option>)}</select>:
