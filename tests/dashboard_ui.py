@@ -53,12 +53,18 @@ with sync_playwright() as driver:
     route = dashboard.get_by_label("Route",exact=True)
     expect(route).to_have_value("")
     route.select_option("Oral")
+    frequency = dashboard.get_by_label("Frequency",exact=True)
+    expect(frequency).to_have_value("")
+    frequency.select_option("Twice a day")
+    frequency.select_option("custom")
+    dashboard.get_by_label("Custom frequency",exact=True).fill("Every other morning")
     with page.expect_request(lambda r: r.url.endswith("/dashboard/medications") and r.method=="POST") as save:
         dashboard.get_by_role("button", name="Save entry").click()
     assert save.value.post_data_json["catalog_code"] == next(o["code"] for o in options if o["label"]=="Tablet")
     assert save.value.post_data_json["fields"]["form"] == "Tablet"
     assert save.value.post_data_json["fields"]["dose"] == "1/2"
     assert save.value.post_data_json["fields"]["route"] == "Oral"
+    assert save.value.post_data_json["fields"]["frequency"] == "Every other morning"
     expect(dashboard.get_by_text(match["label"],exact=True)).to_be_visible()
 
     nav.get_by_role("button",name="Overview",exact=True).click()

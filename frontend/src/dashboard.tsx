@@ -42,6 +42,8 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
     }).catch(()=>{});
     return()=>{live=false;};
   },[row,section.key]);
+  const frequencies=['Once a day','Twice a day','As needed'];
+  const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
   const [customRoute,setCustomRoute]=useState(Boolean(row?.route&&!routes.includes(String(row.route))));
   const doseChoices=['1/4','1/2','1','2','3','4','5'];
@@ -63,7 +65,17 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {orderedFields.map(([k,title])=>k==='route'&&section.key==='medications'?<div key={k}>
+    {orderedFields.map(([k,title])=>k==='frequency'&&section.key==='medications'?<div key={k}>
+      <label htmlFor="medication-frequency">Frequency</label>
+      <select id="medication-frequency" value={customFrequency?'custom':fields.frequency} onChange={e=>{
+        const value=e.target.value;setCustomFrequency(value==='custom');update('frequency',value==='custom'?'':value);
+      }}>
+        <option value="">Choose a frequency (optional)</option>
+        {frequencies.map(value=><option key={value}>{value}</option>)}
+        <option value="custom">Free text</option>
+      </select>
+      {customFrequency&&<label>Custom frequency<input maxLength={8000} value={fields.frequency} onChange={e=>update('frequency',e.target.value)}/></label>}
+    </div>:k==='route'&&section.key==='medications'?<div key={k}>
       <label htmlFor="medication-route">Route</label>
       <select id="medication-route" value={customRoute?'other':fields.route} onChange={e=>{
         const value=e.target.value;setCustomRoute(value==='other');update('route',value==='other'?'':value);
