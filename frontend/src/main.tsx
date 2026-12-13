@@ -1,3 +1,5 @@
+import {Dashboard,CatalogSettings} from './dashboard';
+import {api} from './request';
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 
@@ -7,17 +9,6 @@ import './style.css';
 
 type Member = {id:number; first_name:string; last_name:string; relationship:string; access:"ro"|"rw"};
 type Screen = 'loading'|'setup'|'login'|'home'|'settings'|'error';
-async function api(path:string, body?: object) {
-  const res = await fetch('/api/v1/'+path, body ? {
-    method:'POST', headers:{'Content-Type':'application/json','X-FamilyRx-Request':'1'},
-    body:JSON.stringify(body)
-  } : {cache:'no-store'});
-  if (!res.ok) {
-    const detail = (await res.json()).detail;
-    throw Object.assign(new Error(typeof detail==='string'?detail:'Check the entered values.'),{status:res.status});
-  }
-  return res.json();
-}
 function Field({name,label,type='text',required=true}:{name:string;label:string;type?:string;required?:boolean}) {
   return <div><Label htmlFor={name}>{label}</Label><input id={name} name={name} type={type} required={required}
     minLength={name==='password'?12:undefined} maxLength={name==='username'?80:type==='password'?256:100}/></div>;
@@ -100,8 +91,9 @@ function App(){
             <label>Choose your profile<select name="home" required defaultValue=""><option value="" disabled>Select a profile</option>{members.map(m=><option value={m.id} key={m.id}>{nameOf(m)}</option>)}</select></label>
             <button disabled={busy}>Link to my login</button></form>}
           <p>To create a profile, open Settings.</p></>:<p>Your administrator can link a profile to this login.</p>}</section>}
+      {active&&<Dashboard key={active.id} mid={active.id} writable={active.access==="rw"}/>}
       {members.some(m=>m.id!==selected)&&<details><summary>Other accessible profiles</summary>{members.filter(m=>m.id!==selected).map(m=><button className="secondary" key={m.id} onClick={()=>open(m.id)}>{nameOf(m)}</button>)}</details>}</>}
-    {screen==='settings'&&me?.role==='admin'&&<><h1>Settings</h1><section><h2>Family profiles</h2>{members.map(m=><button className="secondary" key={m.id} onClick={()=>open(m.id)}>{nameOf(m)}</button>)}
+    {screen==='settings'&&me?.role==='admin'&&<><h1>Settings</h1><CatalogSettings/><section><h2>Family profiles</h2>{members.map(m=><button className="secondary" key={m.id} onClick={()=>open(m.id)}>{nameOf(m)}</button>)}
       <details><summary>Add a profile</summary><form onSubmit={form(async v=>{await api('members',v);await load();setNotice('Profile added.');})}><MemberFields/><button disabled={busy}>Add profile</button></form></details></section>
       <section><h2>Logins</h2>{accounts.map(a=><details key={a.id}><summary>{a.username} · {a.role==='admin'?'Administrator':'Standard user'}</summary>
         <form key={JSON.stringify(a)+members.length} onSubmit={form(v=>saveAccount(v,a))}><AccountFields account={a} members={members}/><button disabled={busy}>Save login settings</button></form></details>)}

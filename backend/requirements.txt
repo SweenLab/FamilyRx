@@ -2,3 +2,4 @@ fastapi==0.115.14
 uvicorn==0.34.3
 argon2-cffi==25.1.0
 alembic==1.16.2
+ijson==3.4.0

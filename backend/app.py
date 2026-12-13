@@ -1,3 +1,5 @@
+import catalogs
+from sections import SECTIONS, OPTIONS
 import hashlib
 import os
 import secrets
@@ -34,6 +36,7 @@ async def lifespan(app):
             if not os.getenv("FAMILYRX_SETUP_KEY"):
                 print(f"FamilyRx setup key: {key}", flush=True)
             del key
+    catalogs.start(missing_only=True)
     yield
 
 def site_origin(request):
@@ -255,5 +258,85 @@ def edit_member(mid: int, data: Member, request: Request):
         db.execute("INSERT INTO member_search(member_search) VALUES('rebuild')")
         audit(db,"profile_updated",user["id"])
         return {"id":mid}
+
+class Lookup(BaseModel):
+    query: str = Field(max_length=120)
+
+@app.post("/api/v1/catalogs/{kind}/search")
+def lookup(kind: Literal["rxnorm","icd10cm","ndc"], data: Lookup, request: Request):
+    with database() as db:
+        actor(db,request)
+    return catalogs.search(kind,data.query)
+
+@app.get("/api/v1/catalogs/status")
+def catalog_status(request: Request):
+    with database() as db:
+        actor(db,request)
+    return catalogs.status()
+
+@app.post("/api/v1/admin/catalogs/refresh")
+def catalog_refresh(request: Request):
+    with database() as db:
+        require_admin(db,request)
+    catalogs.start()
+    return {"requested":True}
+
+def profile_access(db,request,mid,write=False):
+    user=actor(db,request)
+    member=next((m for m in visible_members(db,user) if m["id"]==mid),None)
+    if not member:
+        raise HTTPException(404,"Profile not found")
+    if write and member["access"]!="rw":
+        raise HTTPException(403,"Read-only profile")
+    return user["id"]
+
+@app.get("/api/v1/members/{mid}/dashboard")
+def dashboard(mid:int,request:Request):
+    with database() as db:
+        profile_access(db,request,mid)
+        sections=[]
+        for key,(title,label,fields) in SECTIONS.items():
+            rows=db.execute(f"""SELECT r.* FROM ref_{key} r WHERE member_id=? AND
+                version=(SELECT MAX(v.version) FROM ref_{key} v WHERE v.member_id=r.member_id AND v.id=r.id)
+                ORDER BY label COLLATE NOCASE,id""",(mid,))
+            sections.append({"key":key,"title":title,"label":label,"fields":fields,"items":[dict(r) for r in rows]})
+        return {"sections":sections,"options":OPTIONS}
+
+class Entry(BaseModel):
+    label: str = Field(min_length=1,max_length=500,pattern=r"\S")
+    catalog_code: str = Field(default="",max_length=50)
+    fields: dict[str,str]
+    id: int | None = None
+    version: int | None = None
+
+@app.post("/api/v1/members/{mid}/dashboard/{kind}")
+def save_entry(mid:int,kind:str,data:Entry,request:Request):
+    if kind not in SECTIONS:
+        raise HTTPException(404,"Unknown section")
+    fields=SECTIONS[kind][2]
+    if set(data.fields)-fields.keys() or any(len(v)>8000 for v in data.fields.values()):
+        raise HTTPException(422,"Invalid field")
+    for key,value in data.fields.items():
+        choices=OPTIONS.get(fields[key])
+        if value and choices and value not in choices:
+            raise HTTPException(422,"Invalid selection")
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        uid=profile_access(db,request,mid,True)
+        rid=data.id
+        if rid is None:
+            rid=db.execute(f"SELECT COALESCE(MAX(id),0)+1 FROM ref_{kind} WHERE member_id=?",(mid,)).fetchone()[0]
+            version=1
+        else:
+            current=db.execute(f"SELECT MAX(version) FROM ref_{kind} WHERE member_id=? AND id=?",(mid,rid)).fetchone()[0]
+            if current is None:
+                raise HTTPException(404,"Entry not found")
+            if current!=data.version:
+                raise HTTPException(409,"This entry changed. Reopen it before editing.")
+            version=current+1
+        vals=[rid,mid,version,data.label.strip(),data.catalog_code,now(),uid,*[data.fields.get(f,"") for f in fields]]
+        db.execute(f"INSERT INTO ref_{kind} VALUES("+",".join("?" for _ in vals)+")",vals)
+        audit(db,kind+"_saved",uid)
+        return {"id":rid,"version":version}
 
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="frontend")

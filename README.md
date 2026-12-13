@@ -1,6 +1,12 @@
 # FamilyRx
 
-**v1.1.0** is a runnable test release for Linux amd64. It supports first-admin setup, linked-login landing pages, admin settings, per-profile access and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
+**v1.2.0** adds the medical dashboard to each accessible profile. Open **My profile → Medical dashboard**, choose a section, select **Add**, and save. Existing entries can be reopened and edited by administrators and assigned writers. Readers can view their authorized entries. All 14 section editors support manual entry. Test with fictional information.
+
+**Local suggestions.** On first start the LXC downloads NLM prescribable RxNorm terms, the CMS FY2027 ICD-10-CM diagnosis descriptions, and FDA package NDC data. Medication and condition name fields search the corresponding local database after two characters. Select a suggestion to store its name and identifier. NDC lookup is available in the medication form. Product strength/form may be part of the selected product name; enter the prescribed dose and instructions yourself.
+
+**Settings → Reference catalogs** shows download state and installed counts and lets an administrator retry or refresh. Imported catalogs persist in the data volume and can be searched without network access. A failed refresh preserves the installed copy. Refreshing catalogs never changes a saved entry.
+
+This release provides profile data entry. The specification also describes future capabilities, including structured medication reconciliation, shared directory administration, attachments, summary exports, encrypted backups and optional TOTP.
 
 Stable releases publish both a version tag and `latest`. With `latest` in Compose, run `docker compose pull && docker compose up -d` to install a new release.
 

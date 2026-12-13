@@ -65,3 +65,32 @@ if sys.argv[1]=="restored":
     call("auth/login",viewer)
     call(f"members/{second}/edit",update)
     call("auth/logout",{})
+
+if sys.argv[1]=="restored":
+    call("auth/login",viewer)
+    path=f"members/{second}/dashboard"
+    sections=call(path)["sections"]
+    assert len(sections)==14
+    for s in sections:
+        entry={"label":"Synthetic entry","fields":{}}
+        created=call(path+"/"+s["key"],entry)
+        call(path+"/"+s["key"],{**entry,**created,"label":"Updated fixture"})
+    call(f"members/{first}/dashboard",status=404)
+    call("auth/logout",{})
+    call("auth/login",creds)
+    call(f"admin/users/{uid}/links",{"home_member_id":second,"grants":{second:"ro"}})
+    call("auth/logout",{})
+    call("auth/login",viewer)
+    assert all(s["items"][0]["version"]==2 for s in call(path)["sections"])
+    call(path+"/notes",{"label":"Denied","fields":{}},403)
+    import time
+    for kind,query in [("rxnorm","metformin"),("icd10cm","diabetes"),("ndc","aspirin")]:
+        for attempt in range(90):
+            if call("catalogs/"+kind+"/search",{"query":query}):
+                break
+            state=call("catalogs/status")[kind]
+            assert "failed" not in state["state"],(kind,state)
+            time.sleep(2)
+        else:
+            raise AssertionError("Catalog search timed out: "+kind)
+    call("auth/logout",{})
