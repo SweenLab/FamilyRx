@@ -1,4 +1,4 @@
-# FamilyRx v1.2.0 on your LXC
+# FamilyRx v1.3.0 on your LXC
 
 On a Linux amd64 LXC with Docker Compose installed, create a directory and save the supplied docker-compose.yml there. For a fresh install, the named volume holds the application data. If upgrading an existing install, preserve its existing /data mount.
 

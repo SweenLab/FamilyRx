@@ -35,6 +35,10 @@ jobs:
           docker compose down
           docker compose -f compose.test.yml up --wait --wait-timeout 100
           python3 tests/smoke.py restored
+          python3 -m venv "$RUNNER_TEMP/ui-test"
+          "$RUNNER_TEMP/ui-test/bin/pip" install playwright==1.55.0
+          "$RUNNER_TEMP/ui-test/bin/playwright" install chromium --with-deps
+          "$RUNNER_TEMP/ui-test/bin/python" tests/dashboard_ui.py
           docker compose down
       - name: Publish tested image
         env:

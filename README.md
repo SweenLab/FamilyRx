@@ -1,6 +1,6 @@
 # FamilyRx
 
-**v1.2.0** adds the medical dashboard to each accessible profile. Open **My profile → Medical dashboard**, choose a section, select **Add**, and save. Existing entries can be reopened and edited by administrators and assigned writers. Readers can view their authorized entries. All 14 section editors support manual entry. Test with fictional information.
+**v1.3.0** shows all 14 medical sections on the linked profile dashboard. Click **Add medication**, **Add condition**, or another section’s Add button to enter a record. Choose **View** for the complete section. Existing entries can be reopened and edited by administrators and assigned writers. Readers can view their authorized entries. All 14 section editors support manual entry. Test with fictional information.
 
 **Local suggestions.** On first start the LXC downloads NLM prescribable RxNorm terms, the CMS FY2027 ICD-10-CM diagnosis descriptions, and FDA package NDC data. Medication and condition name fields search the corresponding local database after two characters. Select a suggestion to store its name and identifier. NDC lookup is available in the medication form. Product strength/form may be part of the selected product name; enter the prescribed dose and instructions yourself.
 
