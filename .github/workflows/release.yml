@@ -9,7 +9,7 @@ permissions:
 jobs:
   publish:
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v1.0.0' || github.ref_name }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v1.0.1' || github.ref_name }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -18,12 +18,7 @@ jobs:
       - name: Build Linux amd64 image
         run: docker build --label org.opencontainers.image.source=https://github.com/SweenLab/FamilyRx --label org.opencontainers.image.version="$RELEASE_TAG" -t "ghcr.io/sweenlab/familyrx:$RELEASE_TAG" .
       - name: Test bootstrap, authorization and persistence across container replacement
-        env:
-          FAMILYRX_SETUP_KEY: synthetic-only
-          FAMILYRX_ORIGIN: http://localhost:8080
         run: |
-          mkdir -p data
-          sudo chown 10001:10001 data
           docker compose up --wait --wait-timeout 100
           python3 tests/smoke.py initial
           docker compose down

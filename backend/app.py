@@ -26,7 +26,18 @@ async def lifespan(app):
     os.umask(0o077)
     DATA.mkdir(exist_ok=True, parents=True)
     command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    app.state.setup_digest = None
+    with database() as db:
+        if not db.execute("SELECT id FROM users LIMIT 1").fetchone():
+            key = os.getenv("FAMILYRX_SETUP_KEY") or secrets.token_urlsafe(32)
+            app.state.setup_digest = digest(key)
+            if not os.getenv("FAMILYRX_SETUP_KEY"):
+                print(f"FamilyRx setup key: {key}", flush=True)
+            del key
     yield
+
+def site_origin(request):
+    return os.getenv("FAMILYRX_ORIGIN") or f"{request.url.scheme}://{request.url.netloc}"
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -45,7 +56,7 @@ def database():
 async def protect(request: Request, call_next):
     if request.method not in ("GET", "HEAD"):
         origin = request.headers.get("origin", "")
-        allowed = os.environ["FAMILYRX_ORIGIN"]
+        allowed = site_origin(request)
         if origin != allowed or request.headers.get("x-familyrx-request") != "1":
             return JSONResponse({"detail": "Request origin rejected"}, status_code=403)
     response = await call_next(request)
@@ -99,14 +110,15 @@ def setup(data: Bootstrap):
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT id FROM users LIMIT 1").fetchone():
             raise HTTPException(409, "Setup is complete")
-        if not secrets.compare_digest(data.setup_key.encode(), os.environ["FAMILYRX_SETUP_KEY"].encode()):
+        if not app.state.setup_digest or not secrets.compare_digest(digest(data.setup_key), app.state.setup_digest):
             raise HTTPException(403, "Invalid setup key")
         user = db.execute("INSERT INTO users(username,password_hash,role) VALUES(?,?,'admin')", (data.username, hasher.hash(data.password)))
         audit(db, "setup", user.lastrowid)
+    app.state.setup_digest = None
     return {"initialized": True}
 
 @app.post("/api/v1/auth/login")
-def login(data: Credentials, response: Response):
+def login(data: Credentials, request: Request, response: Response):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM attempts WHERE at < ?", (now()-300,))
@@ -127,7 +139,7 @@ def login(data: Credentials, response: Response):
             db.execute("DELETE FROM sessions WHERE expires<=?", (now(),))
             db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), row["id"], now()+3600))
             audit(db, "login", row["id"])
-            response.set_cookie(COOKIE, token, httponly=True, secure=urlsplit(os.environ["FAMILYRX_ORIGIN"]).scheme=="https", samesite="strict", max_age=3600)
+            response.set_cookie(COOKIE, token, httponly=True, secure=urlsplit(site_origin(request)).scheme=="https", samesite="strict", max_age=3600)
     if not valid:
         raise HTTPException(401, "Invalid credentials")
     return {"username": row["username"]}

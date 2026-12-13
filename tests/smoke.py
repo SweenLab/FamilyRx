@@ -1,6 +1,8 @@
 """Black-box synthetic test, split across container replacement."""
 import json
 import http.cookiejar
+import re
+import subprocess
 import sys
 import urllib.request
 import urllib.error
@@ -20,9 +22,15 @@ def call(path, body=None, status=200):
 creds = {"username":"ci_admin","password":"synthetic-ci-only"}
 call("health")
 call("members",status=401)
+logs = subprocess.check_output(["docker","compose","logs","--no-color","familyrx"], text=True)
+keys = re.findall(r"FamilyRx setup key: ([A-Za-z0-9_-]{43})", logs)
 if sys.argv[1]=="initial":
     assert not call("setup/status")["initialized"]
-    call("setup/admin",{**creds,"setup_key":"synthetic-only"},201)
+    assert len(keys) == 1
+    call("setup/admin",{**creds,"setup_key":"wrong"},403)
+    call("setup/admin",{**creds,"setup_key":keys[0]},201)
+else:
+    assert not keys
 call("setup/admin",{**creds,"setup_key":"synthetic-only"},409)
 call("auth/login",creds)
 if sys.argv[1]=="initial":

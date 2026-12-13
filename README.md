@@ -1,6 +1,6 @@
 # FamilyRx
 
-**v1.0.0** is the first runnable test release for Linux amd64. It supports first-admin setup, login, logout and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
+**v1.0.1** is a runnable test release for Linux amd64. It supports first-admin setup, login, logout and persistent family profiles. [Deploy the prebuilt image on your LXC](DEPLOY.md). Use fictional records. The specifications below describe the full planned product.
 
 ## Reading order
 
