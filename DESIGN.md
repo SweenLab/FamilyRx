@@ -68,3 +68,7 @@ Remove the Critical precautions section from profile navigation and the overview
 ## Section names — approved update
 
 Rename Conditions to Medical conditions and Medical and surgical history to Surgical history throughout navigation and section headings. Surgical history uses Add/Edit procedure and a Procedure name field. Existing records and storage identifiers remain intact. Medication indication guidance refers to Medical conditions.
+
+## Accessibility and communication removal — approved update
+
+Remove Accessibility and communication from profile navigation. Preserve existing stored entries. Navigation now has 13 buttons including Overview; the four overview panels remain.

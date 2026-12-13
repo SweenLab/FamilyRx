@@ -187,7 +187,6 @@ const sectionsUI: Record<string, [string, string]> = {
   allergies: ['allergy or intolerance', 'Medical information'],
   history: ['procedure', 'Medical information'],
   devices: ['device', 'Medical information'],
-  accessibility: ['accessibility need', 'Medical information'],
   providers: ['provider', 'Care team and contacts'],
   pharmacies: ['pharmacy', 'Care team and contacts'],
   hospitals: ['hospital', 'Care team and contacts'],
@@ -238,7 +237,7 @@ export function Dashboard({mid,writable}:{mid:number;writable:boolean}){
     if(view)heading.current?.focus();
     else opener.current?.focus();
   },[view]);
-  const visibleSections=data?.sections.filter(s=>s.key!=='precautions')??[];
+  const visibleSections=data?.sections.filter(s=>!['precautions','accessibility'].includes(s.key))??[];
   const section=visibleSections.find(s=>s.key===view?.key);
   function open(event:React.MouseEvent<HTMLButtonElement>,key:string,mode:'list'|'add'){
     setMenuOpen(false);
