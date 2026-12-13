@@ -21,7 +21,7 @@ with sync_playwright() as driver:
     page.get_by_role("button",name="My profile",exact=True).click()
     page.get_by_role("button",name="Settings",exact=True).click()
     page.get_by_role("button",name="Edit profile",exact=True).first.click()
-    expect(page.locator("select[name=blood_type]")).to_be_visible()
+    expect(page.locator(".settings-profile form select[name=blood_type]")).to_be_visible()
     page.get_by_role("button",name="Cancel",exact=True).click()
     page.get_by_role("button",name="My profile",exact=True).click()
     dashboard = page.get_by_role("region", name="Medical dashboard")
