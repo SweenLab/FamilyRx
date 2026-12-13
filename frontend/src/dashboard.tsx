@@ -42,6 +42,14 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
     }).catch(()=>{});
     return()=>{live=false;};
   },[row,section.key]);
+  const doseChoices=['1/4','1/2','1','2','3','4','5'];
+  const [customDose,setCustomDose]=useState(Boolean(row?.dose&&!doseChoices.includes(String(row.dose))));
+  const orderedFields=Object.entries(section.fields);
+  if(section.key==='medications'){
+    const formIndex=orderedFields.findIndex(([key])=>key==='form');
+    const [formField]=orderedFields.splice(formIndex,1);
+    orderedFields.splice(orderedFields.findIndex(([key])=>key==='dose')+1,0,formField);
+  }
   const matchingForms=formOptions.filter(f=>!f.strength||f.strength===fields.strength);
   const update=(k:string,v:string)=>setFields(f=>({...f,[k]:v}));
   const catalog=section.key==='medications'?'rxnorm':section.key==='conditions'?'icd10cm':'';
@@ -53,7 +61,17 @@ function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;op
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':sourceNames[catalog]+' · '+code):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
-    {Object.entries(section.fields).map(([k,title])=>k==='strength'&&section.key==='medications'?<div key={k}>
+    {orderedFields.map(([k,title])=>k==='dose'&&section.key==='medications'?<div key={k}>
+      <label htmlFor="prescribed-dose">Prescribed dose</label>
+      <select id="prescribed-dose" value={customDose?'custom':fields.dose} onChange={e=>{
+        const value=e.target.value;setCustomDose(value==='custom');update('dose',value==='custom'?'':value);
+      }}>
+        <option value="">Choose an amount</option>
+        {doseChoices.map(value=><option key={value} value={value}>{value}</option>)}
+        <option value="custom">Other / custom dose</option>
+      </select>
+      {customDose&&<label>Custom prescribed dose<input maxLength={8000} value={fields.dose} onChange={e=>update('dose',e.target.value)}/></label>}
+    </div>:k==='strength'&&section.key==='medications'?<div key={k}>
       <label htmlFor="medication-strength">Strength / dose</label>
       <input id="medication-strength" list="medication-strengths" value={fields.strength} maxLength={8000} placeholder="Select a strength or type your own" onChange={e=>{
         update('strength',e.target.value);update('form','');setCode('');setCustomForm(false);
