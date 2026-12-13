@@ -197,6 +197,17 @@ with sync_playwright() as driver:
     expect(dashboard.get_by_label("Relationship",exact=True)).to_have_value("other")
     expect(dashboard.get_by_label("Custom relationship",exact=True)).to_have_value("Synthetic custom relationship")
     dashboard.get_by_role("button",name="Cancel",exact=True).click()
+    nav.get_by_role("button",name="Overview",exact=True).click()
+    dashboard.get_by_role("button",name="Add medication",exact=True).click()
+    with page.expect_response(lambda r: r.url.endswith("/catalogs/rxnorm/search")):
+        dashboard.get_by_label("Medication name",exact=True).fill("albuterol")
+    dashboard.get_by_role("list",name="Medication name suggestions").get_by_role("button",name="albuterol 5 MG/ML Inhalation Solution",exact=True).click()
+    expect(dashboard.get_by_label("Prescribed dose",exact=True)).to_have_count(0)
+    dashboard.get_by_label("Prescribed volume (mL)",exact=True).fill("2.5 mL")
+    with page.expect_request(lambda r: r.url.endswith("/dashboard/medications") and r.method=="POST") as liquid_save:
+        dashboard.get_by_role("button",name="Save entry").click()
+    assert liquid_save.value.post_data_json["fields"]["dose"] == "2.5 mL"
+    nav.get_by_role("button",name="Overview",exact=True).click()
     page.set_viewport_size({"width":390,"height":844})
     expect(dashboard.get_by_role("article",name="Medications",exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

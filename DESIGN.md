@@ -84,3 +84,7 @@ Relationship uses a dropdown of common family, friend, and caregiver relationshi
 ## Profile identity and navigation — approved update
 
 Profiles have optional date of birth and blood type. Display recorded values directly below the profile name. Blood type is chosen from A+, A-, B+, B-, AB+, AB-, O+, O-. Validate the date and reject future dates. Profile creation and editing live in Settings, respecting existing read/write permissions; account and catalog administration remain admin only. The dashboard offers Switch profiles only when another profile is accessible. Remove the Other accessible profiles disclosure and the dashboard Edit profile action. Existing profile records gain empty optional columns through migration 0005.
+
+## Liquid medication dose — approved update
+
+For medication names or selected forms containing solution, suspension, syrup, elixir, liquid, or drops, the editor shows a free-text Prescribed volume (mL) field in place of the solid-dose count dropdown. Existing dose text remains editable. This records the prescribed amount without calculating or recommending it; oral solids retain their count options.
