@@ -57,17 +57,22 @@ with sync_playwright() as driver:
         dashboard.get_by_label(field,exact=True).fill(person)
         if section_name == "Care providers":
             dashboard.get_by_label("Specialty",exact=True).select_option("Cardiology")
+            practice = dashboard.get_by_label("Practice name",exact=True)
+            assert practice.bounding_box()["y"] > dashboard.get_by_label("Specialty",exact=True).bounding_box()["y"]
+            practice.fill("Synthetic Family Practice")
         dashboard.get_by_role("button",name="Save entry").click()
         expect(dashboard.get_by_text(person,exact=True)).to_be_visible()
         if section_name == "Care providers":
             provider = dashboard.get_by_role("listitem").filter(has=page.locator("strong",has_text=person))
             provider.get_by_role("button",name="Edit entry").click()
             expect(dashboard.get_by_label("Specialty",exact=True)).to_have_value("Cardiology")
+            expect(dashboard.get_by_label("Practice name",exact=True)).to_have_value("Synthetic Family Practice")
             dashboard.get_by_label("Specialty",exact=True).select_option("other")
             dashboard.get_by_label("Custom specialty",exact=True).fill("Synthetic custom specialty")
             dashboard.get_by_role("button",name="Save entry").click()
             provider.get_by_role("button",name="Edit entry").click()
             expect(dashboard.get_by_label("Custom specialty",exact=True)).to_have_value("Synthetic custom specialty")
+            expect(dashboard.get_by_label("Practice name",exact=True)).to_have_value("Synthetic Family Practice")
             dashboard.get_by_role("button",name="Cancel",exact=True).click()
     nav.get_by_role("button",name="Medical conditions",exact=True).click()
     dashboard.get_by_role("button",name="Add condition",exact=True).click()

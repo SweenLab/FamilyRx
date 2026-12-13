@@ -7,7 +7,7 @@ SECTIONS = {
     "history": ("Surgical history","Procedure",{"when_recorded":"Event date","provider":"Provider","details":"Details"}),
     "devices": ("Devices and implants","Device",{"model":"Model","placed":"Placement date","details":"Details"}),
     "accessibility": ("Accessibility and communication","Need or accommodation",{"details":"Details"}),
-    "providers": ("Care providers","Provider name",{"specialty":"Specialty","phone":"Phone","address":"Address","notes":"Profile notes"}),
+    "providers": ("Care providers","Provider name",{"specialty":"Specialty","phone":"Phone","address":"Address","notes":"Profile notes","practice_name":"Practice name"}),
     "pharmacies": ("Pharmacies","Pharmacy name",{"phone":"Phone","address":"Address","notes":"Profile notes"}),
     "hospitals": ("Preferred hospitals","Hospital name",{"phone":"Phone","address":"Address","notes":"Profile notes"}),
     "contacts": ("Emergency contacts","Contact name",{"relationship":"Relationship","phone":"Phone","alternate":"Alternate phone"}),

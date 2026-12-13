@@ -75,6 +75,11 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   const doseChoices=['1/4','1/2','1','2','3','4','5'];
   const [customDose,setCustomDose]=useState(Boolean(row?.dose&&!doseChoices.includes(String(row.dose))));
   const orderedFields=Object.entries(section.fields).filter(([key])=>!(section.key==='allergies'&&key==='status'));
+  if(section.key==='providers'){
+    const practiceIndex=orderedFields.findIndex(([key])=>key==='practice_name');
+    const [practiceField]=orderedFields.splice(practiceIndex,1);
+    orderedFields.splice(orderedFields.findIndex(([key])=>key==='specialty')+1,0,practiceField);
+  }
   if(section.key==='medications'){
     const timingIndex=orderedFields.findIndex(([key])=>key==='timing');
     if(timingIndex>=0){

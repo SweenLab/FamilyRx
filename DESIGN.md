@@ -88,3 +88,7 @@ Profiles have optional date of birth and blood type. Display recorded values dir
 ## Liquid medication dose — approved update
 
 For medication names or selected forms containing solution, suspension, syrup, elixir, liquid, or drops, the editor shows a free-text Prescribed volume (mL) field in place of the solid-dose count dropdown. Existing dose text remains editable. This records the prescribed amount without calculating or recommending it; oral solids retain their count options.
+
+## Provider practice name — approved update
+
+Care providers have an optional free-text Practice name field directly after Specialty in the editor. Existing provider records receive an empty value through migration 0006. Saves preserve it across later provider revisions. The browser acceptance check verifies field order and persistence.
