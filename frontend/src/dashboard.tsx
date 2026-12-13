@@ -29,7 +29,7 @@ function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;v
 }
 function Editor({section,row,options,onSave,cancel}:{section:Section;row?:Row;options:DashboardData['options'];onSave:(payload:object)=>Promise<void>;cancel:()=>void}){
   const [label,setLabel]=useState(row?.label??''),[code,setCode]=useState(row?.catalog_code??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??'')])));
+  const [fields,setFields]=useState<Record<string,string>>(Object.fromEntries(Object.keys(section.fields).map(k=>[k,String(row?.[k]??(!row&&section.key==='medications'&&k==='status'?'Active':''))])));
   const [formOptions,setFormOptions]=useState<FormOption[]>([]);
   const [customForm,setCustomForm]=useState(false);
   useEffect(()=>{
