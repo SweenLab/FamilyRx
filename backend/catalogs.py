@@ -129,13 +129,14 @@ def search(kind,query):
     with contextlib.closing(sqlite3.connect(path)) as db:
         results={}
         for code,label in db.execute("SELECT code,label FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT 1500",(match,)):
-            parsed=ORAL_SOLID.fullmatch(label) if kind=="rxnorm" else None
-            simple=oral_label(label) if parsed else None
-            identity=("group",simple.casefold()) if simple else ("code",code)
+            display=re.sub(r"^NDA[0-9]+\s+", "", label, flags=re.I) if kind=="rxnorm" else label
+            parsed=ORAL_SOLID.fullmatch(display) if kind=="rxnorm" else None
+            simple=oral_label(display) if parsed else None
+            identity=("group",simple.casefold()) if simple else ("name",display.casefold()) if kind=="rxnorm" else ("code",code)
             if identity not in results:
                 if len(results)>=12:
                     continue
-                results[identity]={"code":"" if simple else code,"label":simple or label}
+                results[identity]={"code":"" if simple else code,"label":simple or display}
             if parsed:
                 form=parsed["form"].capitalize()
                 forms=results[identity].setdefault("forms",[])

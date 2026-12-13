@@ -100,4 +100,8 @@ if sys.argv[1]=="restored":
             time.sleep(2)
         else:
             raise AssertionError("Catalog search timed out: "+kind)
+    albuterol = call("catalogs/rxnorm/search",{"query":"albuterol"})
+    labels = [item["label"] for item in albuterol]
+    assert len(labels) == len({label.casefold() for label in labels})
+    assert all(not label.upper().startswith("NDA") for label in labels)
     call("auth/logout",{})
