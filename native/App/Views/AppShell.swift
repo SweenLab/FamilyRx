@@ -45,6 +45,7 @@ struct AppShell: View {
                         SectionView(store: store, section: section, edit: startEditor).id("\(store.selectedID ?? 0):\(key)")
                     } else { ContentUnavailableView("Select a section", systemImage: "sidebar.left") }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .navigationTitle(page == "overview" ? "Overview" : (store.dashboard?.section(page ?? "")?.title ?? "Search"))
                 .toolbar {
                     ToolbarItem { Button("Refresh", systemImage: "arrow.clockwise") { Task { await store.refresh() } }.disabled(store.refreshing) }
@@ -111,6 +112,16 @@ struct AppShell: View {
         }
         .onChange(of: store.selectedID) { _, _ in editor = nil; emergency = false; page = "overview"; morePath = [] }
         .onChange(of: store.sessionID) { _, _ in editor = nil; emergency = false }
+        #if os(macOS)
+        .alert("Protected sign-in", isPresented: Binding(
+            get: { store.deviceSignInNotice != nil },
+            set: { if !$0 { store.deviceSignInNotice = nil } }
+        )) {
+            Button("OK") { store.deviceSignInNotice = nil }
+        } message: {
+            Text(store.deviceSignInNotice ?? "")
+        }
+        #endif
     }
 
     @ViewBuilder private func profileContent<Content: View>(@ViewBuilder content: () -> Content) -> some View {

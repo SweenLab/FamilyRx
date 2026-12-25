@@ -14,6 +14,9 @@ final class AppStore {
     private(set) var refreshing = false
     private(set) var notice: String?
     private(set) var stale = false
+    #if os(macOS)
+    var deviceSignInNotice: String?
+    #endif
 
     var selected: Member? { members.first { $0.id == selectedID } }
     var writable: Bool { selected?.writable == true && dashboard != nil && !stale && !refreshing }
@@ -26,7 +29,7 @@ final class AppStore {
         try await temporary.health()
     }
 
-    func signIn(server: String, username: String, password: String) async throws {
+    func signIn(server: String, username: String, password: String, rememberOnMac: Bool = false) async throws {
         reset()
         let api = APIClient(server: try ServerAddress(server))
         client = api
@@ -37,6 +40,18 @@ final class AppStore {
             try await api.login(username: username, password: password)
             let identity = try await api.account()
             let available = try await api.members()
+            guard generation == token else { throw CancellationError() }
+            UserDefaults.standard.set(api.server.origin, forKey: "serverAddress")
+            #if os(macOS)
+            if rememberOnMac {
+                do {
+                    try await DeviceSignIn.save(.init(origin: api.server.origin, username: username, password: password))
+                    UserDefaults.standard.set(api.server.origin, forKey: DeviceSignIn.originPreference)
+                } catch {
+                    deviceSignInNotice = "Signed in, but the protected Keychain login could not be saved. Use your FamilyRx password next time."
+                }
+            }
+            #endif
             guard generation == token else { throw CancellationError() }
             account = identity
             members = available
@@ -60,6 +75,9 @@ final class AppStore {
         generation = UUID(); loadID = UUID()
         account = nil; members = []; selectedID = nil; dashboard = nil
         busy = false; refreshing = false; notice = nil; stale = false
+        #if os(macOS)
+        deviceSignInNotice = nil
+        #endif
     }
 
     func select(_ id: Int) async {

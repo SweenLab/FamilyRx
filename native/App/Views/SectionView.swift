@@ -20,14 +20,22 @@ struct SectionView: View {
                     TextField("Search " + section.title.lowercased(), text: $query).textFieldStyle(.roundedBorder).padding(.horizontal, 10)
                     List(selection: $selected) { rows }
                         .listStyle(.inset)
-                }.frame(minWidth: 245, idealWidth: 310)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay {
+                            if results.isEmpty { emptyResults }
+                        }
+                }
+                .frame(minWidth: 245, idealWidth: 310, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if let record = section.items.first(where: { $0.id == selected }) {
                     RecordDetail(section: section, record: record, writable: store.writable) { edit(section,record) }
-                        .frame(minWidth: 300)
+                        .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 } else {
-                    ContentUnavailableView("Select a record", systemImage: sectionIcon(section.key), description: Text("Choose a record to review its details.")).frame(minWidth: 300)
+                    ContentUnavailableView("Select a record", systemImage: sectionIcon(section.key), description: Text("Choose a record to review its details."))
+                        .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }.onChange(of: section.items) { _, items in
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: section.items) { _, items in
                 if let selected, !items.contains(where: { $0.id == selected }) { self.selected = nil }
             }
             #else
@@ -42,14 +50,16 @@ struct SectionView: View {
                 .toolbar {
                     ToolbarItem { if store.writable { Button("Add", systemImage: "plus") { edit(section,nil) } } }
                 }
+                .overlay {
+                    if results.isEmpty { emptyResults }
+                }
             #endif
         }
-        .overlay {
-            if results.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "No entries recorded" : "No matching records", systemImage: sectionIcon(section.key))
-                    .allowsHitTesting(false)
-            }
-        }
+    }
+
+    private var emptyResults: some View {
+        ContentUnavailableView(query.isEmpty ? "No entries recorded" : "No matching records", systemImage: sectionIcon(section.key))
+            .allowsHitTesting(false)
     }
 
     @ViewBuilder private var header: some View {
