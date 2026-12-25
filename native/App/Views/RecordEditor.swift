@@ -15,10 +15,14 @@ struct RecordEditor: View {
     @State private var forms: [CatalogForm] = []
     @State private var catalogError: String?
     @State private var conflict = false
+    @State private var routeSelection = MedicationRouteSelection()
+    @State private var customRoute: Bool
 
     init(store: AppStore, route: EditorRoute) {
         self.store = store; self.route = route
         _draft = State(initialValue: EntryDraft(section: route.section, record: route.record))
+        let existingRoute = route.record?["route"] ?? ""
+        _customRoute = State(initialValue: !existingRoute.isEmpty && !MedicationRouteSelection.choices.contains(existingRoute))
     }
 
     private var isMedication: Bool { route.section.key == "medications" }
@@ -31,6 +35,7 @@ struct RecordEditor: View {
             Form {
                 Section(route.section.label) {
                     TextField(route.section.label, text: Binding(get: { draft.label }, set: { value in
+                        if isMedication, value != draft.label { applyCatalogRoute(nil) }
                         draft.label = value; draft.catalogCode = ""; forms = []; suggestions = []; nameQuery = value
                     }))
                     if catalogKind != nil {
@@ -96,7 +101,13 @@ struct RecordEditor: View {
     }
 
     private func binding(_ key: String) -> Binding<String> {
-        Binding(get: { draft.fields[key] ?? "" }, set: { draft.fields[key] = $0 })
+        Binding(get: { draft.fields[key] ?? "" }, set: { value in
+            if isMedication, ["strength", "form"].contains(key), value != draft.fields[key] {
+                draft.catalogCode = ""
+                applyCatalogRoute(nil)
+            }
+            draft.fields[key] = value
+        })
     }
 
     @ViewBuilder private func fieldView(_ field: String) -> some View {
@@ -120,6 +131,38 @@ struct RecordEditor: View {
             let key = field == "pharmacy" ? "pharmacies" : "providers"
             let choices = Array(Set((route.dashboard.section(key)?.items.map(\.label) ?? []) + (current.isEmpty ? [] : [current]))).sorted()
             Picker(title, selection: binding(field)) { Text("Not recorded").tag(""); ForEach(choices, id: \.self) { Text($0).tag($0) } }
+        } else if field == "route", isMedication {
+            VStack(alignment: .leading, spacing: 8) {
+                Picker(title, selection: Binding<String>(
+                    get: { customRoute ? "__custom_route__" : (draft.fields[field] ?? "") },
+                    set: { value in
+                        routeSelection.manualOverride()
+                        customRoute = value == "__custom_route__"
+                        draft.fields[field] = customRoute ? "" : value
+                    }
+                )) {
+                    Text("Not recorded").tag("")
+                    ForEach(MedicationRouteSelection.choices, id: \.self) { Text($0).tag($0) }
+                    Text("Other route…").tag("__custom_route__")
+                }.pickerStyle(.menu)
+                if customRoute {
+                    TextField("Custom route", text: Binding(
+                        get: { draft.fields[field] ?? "" },
+                        set: { routeSelection.manualOverride(); draft.fields[field] = $0 }
+                    )).textFieldStyle(.roundedBorder)
+                }
+                if let suggestion = routeSelection.suggestion {
+                    if current == suggestion {
+                        Text("From the selected catalog product. Confirm against the prescription.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Button("Use catalog route: " + suggestion) {
+                            draft.fields[field] = routeSelection.useSuggestion(current: current)
+                            customRoute = false
+                        }.buttonStyle(.borderless)
+                    }
+                }
+            }
         } else if field == "form", isMedication, !forms.isEmpty {
             VStack(alignment: .leading) {
                 TextField(title, text: binding(field))
@@ -129,6 +172,7 @@ struct RecordEditor: View {
                         draft.fields["form"] = form.label
                         draft.fields["strength"] = form.strength ?? ""
                         draft.catalogCode = form.code
+                        applyCatalogRoute(form.route)
                     }
                 }
             }
@@ -159,7 +203,21 @@ struct RecordEditor: View {
     private func choose(_ result: CatalogResult) {
         draft.label = result.label; draft.catalogCode = result.code
         forms = result.forms ?? []; suggestions = []; nameQuery = ""
-        if isMedication { draft.fields["form"] = ""; draft.fields["strength"] = "" }
+        if isMedication {
+            draft.fields["form"] = ""; draft.fields["strength"] = ""
+            // A grouped name does not identify the chosen formulation.
+            applyCatalogRoute(forms.isEmpty && !result.code.isEmpty ? result.route : nil)
+        }
+    }
+
+    private func applyCatalogRoute(_ suggestion: String?) {
+        guard draft.fields["route"] != nil else { return }
+        let current = draft.fields["route"] ?? ""
+        let next = routeSelection.selectCatalogRoute(suggestion, current: current)
+        draft.fields["route"] = next
+        if next != current || routeSelection.automatic != nil {
+            customRoute = !next.isEmpty && !MedicationRouteSelection.choices.contains(next)
+        }
     }
 
     private func save() async {

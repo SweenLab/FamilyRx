@@ -1,4 +1,4 @@
-# FamilyRx native — v1.1.0 Mac development preview
+# FamilyRx native — v1.2.0 Mac development preview
 
 A shared SwiftUI client for the existing self-hosted FamilyRx server. Native source is part of the same repository; Docker images and the web application are independent. No second server, database, or cloud account is required.
 
@@ -44,7 +44,19 @@ The native editor round-trips every server-declared field. Edits carry the origi
 
 The native client is a development preview, not a released medical product. Full historical version browsing, structured reconciliation, attachments, backend-wide search, PDF/CSV exports, backup/catalog administration, iPhone biometric reauthentication, and private app distribution are future work or require backend support and owner approval. The emergency screen is a live, user-maintained reference, not a certified medical record; it does not export data.
 
+## Medication route (v1.2.0)
+
+- A native menu replaces the route text-field-only control, with standard choices, an optional empty value, and custom route text.
+- A selected RxNorm product or individual strength/form can supply optional route metadata from the updated server. Older servers omit this field; manual selection remains available. Grouped medication names and unsupported/ambiguous products do not autofill.
+- An automatic route follows the selection and is cleared if its product is invalidated; a recorded/manual route is preserved and can be replaced explicitly with the catalog suggestion. Dose and frequency are not inferred. Existing saved records are not changed until the user explicitly saves an edit.
+
 ## Verification
+
+### v1.2.0 Mac (2026-12-24)
+
+- Xcode 27.3 macOS ARM64 Debug build passed; version 1.2.0, build 3. All six Swift Core tests passed, including missing route metadata, catalog selection invalidation and manual route preservation. An isolated Mac editor fixture visibly showed the Route menu changing from Not recorded to Oral after selecting a synthetic catalog tablet; the prescribed dose stayed blank.
+- Three offline Python regression tests passed against synthetic RxNorm/FTS data; authenticated synthetic API test passed route metadata, authorization, custom route round-trip, preservation of manual dose, and stale version rejection.
+- Web TypeScript/Vite production build passed. Existing browser smoke test expectations updated for route autofill and manual override. No Docker container or production data was accessed locally; the updated server image must be installed before native route autofill can use its new metadata.
 
 ### v1.1.0 Mac (2026-12-24)
 

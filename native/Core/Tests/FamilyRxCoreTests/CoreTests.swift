@@ -45,6 +45,31 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(dash.section("precautions"))
         XCTAssertEqual(dash.section("allergies")?.visibleFields, ["reaction"])
     }
+    func testRouteMetadataIsOptionalAndManualRoutesArePreserved() throws {
+        let results = try JSONDecoder().decode([CatalogResult].self, from: Data(#"""
+        [{"code":"","label":"Synthetic oral group","forms":[{"code":"001","label":"Tablet","strength":"5 mg","route":"Oral"},{"code":"002","label":"Capsule","strength":"10 mg"}]},
+         {"code":"003","label":"Synthetic nasal product","route":"Intranasal"},
+         {"code":"004","label":"Synthetic legacy product"}]
+        """#.utf8))
+        XCTAssertNil(results[0].route)
+        XCTAssertEqual(results[0].forms?[0].route, "Oral")
+        XCTAssertNil(results[0].forms?[1].route)
+        XCTAssertEqual(results[1].route, "Intranasal")
+        XCTAssertNil(results[2].route)
+        var selection = MedicationRouteSelection()
+        XCTAssertEqual(selection.selectCatalogRoute(results[0].forms?[0].route, current: ""), "Oral")
+        XCTAssertEqual(selection.selectCatalogRoute(results[1].route, current: "Oral"), "Intranasal")
+        XCTAssertEqual(selection.selectCatalogRoute(nil, current: "Intranasal"), "")
+        XCTAssertNil(selection.automatic)
+        XCTAssertEqual(selection.selectCatalogRoute("Oral", current: "Manual route"), "Manual route")
+        XCTAssertEqual(selection.suggestion, "Oral")
+        XCTAssertEqual(selection.useSuggestion(current: "Manual route"), "Oral")
+        selection.manualOverride()
+        XCTAssertEqual(selection.selectCatalogRoute("Intranasal", current: "Oral"), "Oral")
+        XCTAssertEqual(selection.selectCatalogRoute(nil, current: "Oral"), "Oral")
+        XCTAssertEqual(selection.selectCatalogRoute("Unsupported route", current: ""), "")
+        XCTAssertNil(selection.suggestion)
+    }
     func testOriginHeaderAndConflictMapping() async throws {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.protocolClasses = [FixtureProtocol.self]

@@ -121,14 +121,18 @@ with sync_playwright() as driver:
     expect(form).to_have_value("")
     options = [o for o in match["forms"] if o["strength"]=="25 mg"]
     assert {o["label"] for o in options} >= {"Tablet","Capsule"}
+    assert all(o["route"] == "Oral" for o in options)
     dose = dashboard.get_by_label("Prescribed dose",exact=True)
     expect(dose).to_have_value("")
     dose.select_option("1/2")
     assert dose.bounding_box()["y"] < form.bounding_box()["y"]
     form.select_option("Tablet")
     route = dashboard.get_by_label("Route",exact=True)
-    expect(route).to_have_value("")
-    route.select_option("Oral")
+    expect(route).to_have_value("Oral")
+    route.select_option("other")
+    dashboard.get_by_label("Custom route",exact=True).fill("Synthetic manual route")
+    dashboard.get_by_role("button",name="Use catalog route: Oral",exact=True).click()
+    expect(route).to_have_value("Oral")
     indications = dashboard.get_by_role("group",name="Indication (select all that apply)")
     indications.get_by_label("Dashboard fixture",exact=True).check()
     indications.get_by_label("Second fixture; with punctuation",exact=True).check()

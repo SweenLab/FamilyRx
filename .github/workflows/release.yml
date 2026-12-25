@@ -26,6 +26,11 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
       - name: Build Linux amd64 image
         run: docker build --label org.opencontainers.image.source=https://github.com/SweenLab/FamilyRx --label org.opencontainers.image.version="$RELEASE_TAG" -t "ghcr.io/sweenlab/familyrx:$RELEASE_TAG" .
+      - name: Test offline catalog route suggestions
+        run: |
+          docker run --rm --network none -e PYTHONPATH=/app \
+            -v "$PWD/tests/catalog_routes.py:/tests/catalog_routes.py:ro" \
+            "ghcr.io/sweenlab/familyrx:$RELEASE_TAG" python /tests/catalog_routes.py
       - name: Test bootstrap, authorization and persistence across container replacement
         run: |
           sed -E 's|image: ghcr.io/sweenlab/familyrx:[^ ]+|image: ghcr.io/sweenlab/familyrx:v1.0.1|' docker-compose.yml > compose.previous.yml

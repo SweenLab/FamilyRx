@@ -17,7 +17,7 @@ export function CatalogSettings(){
   return <section><h2>Reference catalogs</h2>{Object.entries(sources).map(([k,v])=><p key={k}>{sourceNames[k]} · {v.state} · {v.count.toLocaleString()} entries</p>)}
     <button onClick={async()=>{try{await api('admin/catalogs/refresh',{});setNotice('Refresh requested.');}catch(e){setNotice((e as Error).message);}}}>Refresh catalogs</button><p role="status">{notice}</p></section>;
 }
-type FormOption={label:string;code:string;strength?:string};
+type FormOption={label:string;code:string;strength?:string;route?:string};
 type Suggestion=FormOption & {forms?:FormOption[]};
 function Lookup({kind,value,onChange,onPick,label,required=false}:{kind:string;value:string;onChange:(v:string)=>void;onPick:(v:Suggestion)=>void;label:string;required?:boolean}){
   const [matches,setMatches]=useState<Suggestion[]>([]),[search,setSearch]=useState(false);
@@ -72,6 +72,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   const [customFrequency,setCustomFrequency]=useState(Boolean(row?.frequency&&!frequencies.includes(String(row.frequency))));
   const routes=['Oral','Injection — unspecified','Subcutaneous injection','Intramuscular injection','Intravenous','Inhalation','Topical','Transdermal','Sublingual','Buccal','Intranasal','Ophthalmic (eye)','Otic (ear)','Rectal','Vaginal','Feeding tube','Intradermal'];
   const [customRoute,setCustomRoute]=useState(Boolean(row?.route&&!routes.includes(String(row.route))));
+  const [automaticRoute,setAutomaticRoute]=useState(''),[catalogRoute,setCatalogRoute]=useState('');
   const doseChoices=['1/4','1/2','1','2','3','4','5'];
   const [customDose,setCustomDose]=useState(Boolean(row?.dose&&!doseChoices.includes(String(row.dose))));
   const orderedFields=Object.entries(section.fields).filter(([key])=>!(section.key==='allergies'&&key==='status'));
@@ -93,12 +94,24 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
   const liquidMedication=section.key==='medications'&&/\b(solution|suspension|syrup|elixir|liquid|drops)\b/i.test(label+' '+fields.form);
   const matchingForms=formOptions.filter(f=>!f.strength||f.strength===fields.strength);
   const update=(k:string,v:string)=>setFields(f=>({...f,[k]:v}));
+  // Only a selected product supplies route metadata. Preserve manual/recorded
+  // values, and clear a previous automatic value when the selection is invalidated.
+  const selectCatalogRoute=(route?:string)=>{
+    const next=route&&routes.includes(route)?route:'';
+    setCatalogRoute(next);
+    if(!fields.route||(automaticRoute&&fields.route===automaticRoute)){
+      update('route',next);setAutomaticRoute(next);setCustomRoute(false);
+    }else setAutomaticRoute('');
+  };
   const catalog=section.key==='medications'?'rxnorm':section.key==='conditions'?'icd10cm':'';
   const sources=useSources();
   return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await onSave({label,catalog_code:code,fields,id:row?.id,version:row?.version});}catch(err){setError((err as Error).message);}finally{setBusy(false);}}}>
-    {catalog?<><Lookup required kind={catalog} label={section.label} value={label} onChange={v=>{setLabel(v);setCode('');if(formOptions.length){update('form','');setFormOptions([]);setCustomForm(false);}}} onPick={m=>{
+    {catalog?<><Lookup required kind={catalog} label={section.label} value={label} onChange={v=>{setLabel(v);setCode('');if(catalog==='rxnorm')selectCatalogRoute();if(formOptions.length){update('form','');setFormOptions([]);setCustomForm(false);}}} onPick={m=>{
         setLabel(m.label);setCode(m.code);setFormOptions(m.forms??[]);setCustomForm(false);
-        if(catalog==='rxnorm')setFields(f=>({...f,form:'',strength:''}));
+        if(catalog==='rxnorm'){
+          setFields(f=>({...f,form:'',strength:''}));
+          selectCatalogRoute(m.code&&!m.forms?.length?m.route:undefined);
+        }
       }}/>
       <small>{code?(catalog==='rxnorm'?'Selected from RxNorm':'Selected condition'):sources[catalog]?.count?'Type two characters for local suggestions, or enter your own.':(sources[catalog]?.state??'Loading catalog status')+' · Manual entry available.'}</small></>:
       <label>{section.label}<input required maxLength={500} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
@@ -169,13 +182,15 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
     </div>:k==='route'&&section.key==='medications'?<div key={k}>
       <label htmlFor="medication-route">Route</label>
       <select id="medication-route" value={customRoute?'other':fields.route} onChange={e=>{
-        const value=e.target.value;setCustomRoute(value==='other');update('route',value==='other'?'':value);
+        const value=e.target.value;setCustomRoute(value==='other');setAutomaticRoute('');update('route',value==='other'?'':value);
       }}>
         <option value="">Choose a route (optional)</option>
         {routes.map(value=><option key={value}>{value}</option>)}
         <option value="other">Other route</option>
       </select>
-      {customRoute&&<label>Custom route<input maxLength={8000} value={fields.route} onChange={e=>update('route',e.target.value)}/></label>}
+      {customRoute&&<label>Custom route<input maxLength={8000} value={fields.route} onChange={e=>{setAutomaticRoute('');update('route',e.target.value);}}/></label>}
+      {catalogRoute&&(fields.route===catalogRoute?<small>From the selected catalog product. Confirm against the prescription.</small>:
+        <button type="button" className="secondary" onClick={()=>{update('route',catalogRoute);setAutomaticRoute(catalogRoute);setCustomRoute(false);}}>Use catalog route: {catalogRoute}</button>)}
     </div>:k==='dose'&&liquidMedication?<div key={k}>
       <label htmlFor="prescribed-volume">Prescribed volume (mL)</label>
       <input id="prescribed-volume" inputMode="decimal" maxLength={8000} placeholder="e.g. 2.5 mL" value={fields.dose} onChange={e=>update('dose',e.target.value)}/>
@@ -193,7 +208,7 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
     </div>:k==='strength'&&section.key==='medications'?<div key={k}>
       <label htmlFor="medication-strength">Strength / dose</label>
       <input id="medication-strength" list="medication-strengths" value={fields.strength} maxLength={8000} placeholder="Select a strength or type your own" onChange={e=>{
-        update('strength',e.target.value);update('form','');setCode('');setCustomForm(false);
+        update('strength',e.target.value);update('form','');setCode('');setCustomForm(false);selectCatalogRoute();
       }}/>
       <datalist id="medication-strengths">{Array.from(new Set(formOptions.map(f=>f.strength).filter(Boolean))).map(value=><option key={value} value={value}/>)}</datalist>
     </div>:k==='form'&&matchingForms.length>0?<div key={k}>
@@ -201,15 +216,16 @@ function Editor({section,row,options,sections,onSave,cancel}:{sections:Section[]
         const value=e.target.value;setCustomForm(value==='other');update('form',value==='other'?'':value);
         const exact=matchingForms.filter(f=>f.label===value);
         setCode(exact.length===1?exact[0].code:'');
+        selectCatalogRoute(exact.length===1?exact[0].route:undefined);
       }}><option value="">Choose a form (optional)</option>
         {Array.from(new Set(matchingForms.map(f=>f.label))).sort().map(f=><option key={f}>{f}</option>)}
         <option value="other">Other form</option></select>
-      {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>update('form',e.target.value)}/></label>}
+      {customForm&&<label>Other formulation<input maxLength={8000} value={fields.form} onChange={e=>{update('form',e.target.value);setCode('');selectCatalogRoute();}}/></label>}
     </div>:k==='ndc'?<Lookup key={k} kind="ndc" label={title} value={fields[k]} onChange={v=>update(k,v)} onPick={m=>update(k,m.code)}/>:
       <label key={k}>{title}{options[title]?<select aria-label={title} value={fields[k]} onChange={e=>update(k,e.target.value)}><option value="">{section.key==='allergies'?'Choose '+title.toLowerCase()+' (optional)':'Unspecified'}</option>
           {section.key==='allergies'&&['classification','severity'].includes(k)&&fields[k]==='Unknown'&&<option value="Unknown" disabled>Previously recorded as unknown</option>}
           {options[title].filter(v=>!(section.key==='allergies'&&['classification','severity'].includes(k)&&v==='Unknown')).map(v=><option key={v}>{v}</option>)}</select>:
-        <input maxLength={8000} value={fields[k]} onChange={e=>update(k,e.target.value)}/>}</label>)}
+        <input maxLength={8000} value={fields[k]} onChange={e=>{update(k,e.target.value);if(catalog==='rxnorm'&&k==='form'){setCode('');selectCatalogRoute();}}}/>}</label>)}
     {error&&<p role="alert">{error}</p>}<div><button disabled={busy}>Save entry</button><button className="secondary" type="button" onClick={cancel}>Cancel</button></div>
   </form>;
 }

@@ -109,13 +109,45 @@ public struct CatalogResult: Decodable, Equatable, Sendable, Identifiable {
     public let code: String
     public let label: String
     public let forms: [CatalogForm]?
+    public let route: String?
     public var id: String { code + "|" + label }
 }
 public struct CatalogForm: Decodable, Equatable, Sendable, Identifiable {
     public let code: String
     public let label: String
     public let strength: String?
+    public let route: String?
     public var id: String { code }
+}
+
+/// Editor-only provenance. Catalog data is a suggestion, never a prescription.
+/// Replace or remove a previous automatic value; preserve recorded/manual values.
+public struct MedicationRouteSelection: Equatable, Sendable {
+    public static let choices = ["Oral", "Injection — unspecified", "Subcutaneous injection",
+        "Intramuscular injection", "Intravenous", "Inhalation", "Topical", "Transdermal",
+        "Sublingual", "Buccal", "Intranasal", "Ophthalmic (eye)", "Otic (ear)", "Rectal",
+        "Vaginal", "Feeding tube", "Intradermal"]
+
+    public private(set) var suggestion: String?
+    public private(set) var automatic: String?
+    public init() {}
+
+    public mutating func selectCatalogRoute(_ route: String?, current: String) -> String {
+        suggestion = route.flatMap { Self.choices.contains($0) ? $0 : nil }
+        if current.isEmpty || current == automatic {
+            automatic = suggestion
+            return suggestion ?? ""
+        }
+        automatic = nil
+        return current
+    }
+
+    public mutating func manualOverride() { automatic = nil }
+    public mutating func useSuggestion(current: String) -> String {
+        guard let suggestion else { return current }
+        automatic = suggestion
+        return suggestion
+    }
 }
 public struct CatalogState: Decodable, Equatable, Sendable {
     public let state: String
