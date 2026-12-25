@@ -10,6 +10,10 @@ This release provides profile data entry. The specification also describes futur
 
 Stable releases publish both a version tag and `latest`. With `latest` in Compose, run `docker compose pull && docker compose up -d` to install a new release.
 
+## Native iPhone and Mac app
+
+The [native SwiftUI development preview](native/README.md) is maintained in this same repository under `native/`. Open `native/FamilyRx.xcodeproj` for Mac or iPhone development. Native builds and Docker releases are independent; the app requires a privately accessible HTTPS FamilyRx server and existing login. The preview is not yet a signed production release; test with fictional records.
+
 ## Quick start on the LXC
 
 Use an amd64 Linux LXC with Docker and Compose installed. Run the following inside the LXC:

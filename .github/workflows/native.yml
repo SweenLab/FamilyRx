@@ -1,0 +1,21 @@
+name: Build and test FamilyRx native
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/native.yml']
+  pull_request:
+    paths: ['native/**', '.github/workflows/native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test shared API and record models
+        run: swift test --package-path native/Core
+      - name: Build macOS
+        run: xcodebuild -project native/FamilyRx.xcodeproj -scheme FamilyRx -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/familyrx-mac" CODE_SIGNING_ALLOWED=NO build
+      - name: Build iPhone simulator
+        run: xcodebuild -project native/FamilyRx.xcodeproj -scheme FamilyRx -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/familyrx-ios" CODE_SIGNING_ALLOWED=NO build
