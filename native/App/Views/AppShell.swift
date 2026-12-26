@@ -9,6 +9,14 @@ struct EditorRoute: Identifiable {
     let dashboard: Dashboard
 }
 
+private struct DeleteRoute {
+    let memberID: Int
+    let memberName: String
+    let session: UUID
+    let section: String
+    let record: Record
+}
+
 struct AppShell: View {
     let store: AppStore
     @State private var page: String? = "overview"
@@ -16,6 +24,8 @@ struct AppShell: View {
     @State private var morePath: [String] = []
     @State private var editor: EditorRoute?
     @State private var emergency = false
+    @State private var pendingDeletion: DeleteRoute?
+    @State private var confirmDeletion = false
 
     var body: some View {
         Group {
@@ -40,9 +50,9 @@ struct AppShell: View {
                     statusBanner
                     if store.dashboard == nil { unavailable }
                     else if page == "overview" { OverviewView(store: store, open: { page = $0 }, add: startEditor, emergency: { emergency = true }) }
-                    else if page == "search" { SearchView(store: store, edit: startEditor) }
+                    else if page == "search" { SearchView(store: store, edit: startEditor, remove: requestDeletion) }
                     else if let key = page, let section = store.dashboard?.section(key) {
-                        SectionView(store: store, section: section, edit: startEditor).id("\(store.selectedID ?? 0):\(key)")
+                        SectionView(store: store, section: section, edit: startEditor, remove: requestDeletion).id("\(store.selectedID ?? 0):\(key)")
                     } else { ContentUnavailableView("Select a section", systemImage: "sidebar.left") }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -64,11 +74,11 @@ struct AppShell: View {
                 }.tabItem { Label("Overview", systemImage: "square.grid.2x2") }.tag("overview")
                 NavigationStack {
                     profileContent {
-                        if let section = store.dashboard?.section("medications") { SectionView(store: store, section: section, edit: startEditor) }
+                        if let section = store.dashboard?.section("medications") { SectionView(store: store, section: section, edit: startEditor, remove: requestDeletion) }
                     }.navigationTitle("Medications")
                 }.id(store.selectedID).tabItem { Label("Medications", systemImage: "pills") }.tag("medications")
                 NavigationStack {
-                    profileContent { SearchView(store: store, edit: startEditor) }.navigationTitle("Search")
+                    profileContent { SearchView(store: store, edit: startEditor, remove: requestDeletion) }.navigationTitle("Search")
                 }.id(store.selectedID).tabItem { Label("Search", systemImage: "magnifyingglass") }.tag("search")
                 NavigationStack(path: $morePath) {
                     VStack(spacing: 0) {
@@ -85,7 +95,7 @@ struct AppShell: View {
                                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { Task { await store.signOut() } }
                             }
                         }.navigationDestination(for: String.self) { key in
-                            if let section = store.dashboard?.section(key) { SectionView(store: store, section: section, edit: startEditor).navigationTitle(section.title) }
+                            if let section = store.dashboard?.section(key) { SectionView(store: store, section: section, edit: startEditor, remove: requestDeletion).navigationTitle(section.title) }
                         }
                         .refreshable { await store.refresh() }
                     }
@@ -110,8 +120,17 @@ struct AppShell: View {
             .frame(minWidth: 550, minHeight: 580)
             #endif
         }
-        .onChange(of: store.selectedID) { _, _ in editor = nil; emergency = false; page = "overview"; morePath = [] }
-        .onChange(of: store.sessionID) { _, _ in editor = nil; emergency = false }
+        .onChange(of: store.selectedID) { _, _ in editor = nil; emergency = false; page = "overview"; morePath = []; confirmDeletion = false; pendingDeletion = nil }
+        .onChange(of: store.sessionID) { _, _ in editor = nil; emergency = false; confirmDeletion = false; pendingDeletion = nil }
+        .alert("Delete record?", isPresented: $confirmDeletion, presenting: pendingDeletion) { target in
+            Button("Cancel", role: .cancel) { pendingDeletion = nil }
+            Button("Delete", role: .destructive) {
+                pendingDeletion = nil
+                Task { await store.delete(section: target.section, record: target.record, profileID: target.memberID, session: target.session) }
+            }
+        } message: { target in
+            Text("Remove “\(target.record.label)” from \(target.memberName)’s records? Its previous versions will be retained on the server." + (target.section == "medications" ? " To record a medication as discontinued instead, cancel and edit its status." : ""))
+        }
         #if os(macOS)
         .alert("Protected sign-in", isPresented: Binding(
             get: { store.deviceSignInNotice != nil },
@@ -148,6 +167,12 @@ struct AppShell: View {
     @ViewBuilder private var unavailable: some View {
         if store.refreshing { ProgressView("Loading profile…").frame(maxWidth: .infinity,maxHeight:.infinity) }
         else { ContentUnavailableView(store.members.isEmpty ? "No accessible profiles" : "Profile unavailable", systemImage: "person.crop.circle.badge.questionmark", description: Text("Refresh or choose an authorized profile.")) }
+    }
+
+    private func requestDeletion(_ section: MedicalSection, _ record: Record) {
+        guard store.canDelete, let member = store.selected else { return }
+        pendingDeletion = DeleteRoute(memberID: member.id, memberName: member.name, session: store.sessionID, section: section.key, record: record)
+        confirmDeletion = true
     }
 
     private func startEditor(_ section: MedicalSection, _ record: Record?) {

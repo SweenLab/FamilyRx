@@ -70,6 +70,37 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(selection.selectCatalogRoute("Unsupported route", current: ""), "")
         XCTAssertNil(selection.suggestion)
     }
+    func testDeletionCapabilityIsBackwardCompatible() throws {
+        let legacy = try JSONDecoder().decode(Dashboard.self, from: Data(#"{"sections":[],"options":{}}"#.utf8))
+        let supported = try JSONDecoder().decode(Dashboard.self, from: Data(#"{"sections":[],"options":{},"supports_entry_deletion":true}"#.utf8))
+        XCTAssertNil(legacy.supportsEntryDeletion)
+        XCTAssertEqual(supported.supportsEntryDeletion, true)
+    }
+    func testVersionedDeleteRequestAndResponse() async throws {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.protocolClasses = [FixtureProtocol.self]
+        let client = APIClient(server: try ServerAddress("https://fixture.invalid"), configuration: cfg)
+        defer { client.invalidate() }
+        FixtureProtocol.handler = { request in
+            XCTAssertEqual(request.url?.absoluteString, "https://fixture.invalid/api/v1/members/7/dashboard/medications/delete")
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), "https://fixture.invalid")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-FamilyRx-Request"), "1")
+            return (200, #"{"id":1,"version":2,"deleted":true}"#)
+        }
+        let result = try await client.delete(memberID: 7, section: "medications", recordID: 1, version: 2)
+        XCTAssertTrue(result.deleted)
+        FixtureProtocol.handler = { _ in (409, #"{"detail":"stale"}"#) }
+        do {
+            _ = try await client.delete(memberID: 7, section: "medications", recordID: 1, version: 2)
+            XCTFail("Expected conflict")
+        } catch { XCTAssertEqual(error as? APIError, .conflict) }
+        FixtureProtocol.handler = { _ in (200, #"{"id":99,"version":2,"deleted":true}"#) }
+        do {
+            _ = try await client.delete(memberID: 7, section: "medications", recordID: 1, version: 2)
+            XCTFail("Expected mismatched confirmation")
+        } catch { XCTAssertEqual(error as? APIError, .invalidResponse) }
+    }
     func testOriginHeaderAndConflictMapping() async throws {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.protocolClasses = [FixtureProtocol.self]

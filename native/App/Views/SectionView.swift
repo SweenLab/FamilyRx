@@ -4,6 +4,7 @@ struct SectionView: View {
     let store: AppStore
     let section: MedicalSection
     let edit: (MedicalSection, Record?) -> Void
+    let remove: (MedicalSection, Record) -> Void
     @State private var query = ""
     @State private var selected: Int?
 
@@ -19,6 +20,18 @@ struct SectionView: View {
                     header
                     TextField("Search " + section.title.lowercased(), text: $query).textFieldStyle(.roundedBorder).padding(.horizontal, 10)
                     List(selection: $selected) { rows }
+                        .contextMenu(forSelectionType: Int.self) { ids in
+                            if store.writable {
+                                Button("New", systemImage: "plus") { edit(section, nil) }
+                                if ids.count == 1, let record = results.first(where: { ids.contains($0.id) }) {
+                                    Button("Edit", systemImage: "pencil") { selected = record.id; edit(section, record) }
+                                    if store.canDelete {
+                                        Divider()
+                                        Button(role: .destructive) { selected = record.id; remove(section, record) } label: { Label("Delete", systemImage: "trash") }
+                                    }
+                                }
+                            }
+                        }
                         .listStyle(.inset)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .overlay {
@@ -27,7 +40,9 @@ struct SectionView: View {
                 }
                 .frame(minWidth: 245, idealWidth: 310, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if let record = section.items.first(where: { $0.id == selected }) {
-                    RecordDetail(section: section, record: record, writable: store.writable) { edit(section,record) }
+                    RecordDetail(section: section, record: record, writable: store.writable,
+                                 edit: { edit(section, record) }, new: { edit(section, nil) },
+                                 remove: store.canDelete ? { remove(section, record) } : nil)
                         .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 } else {
                     ContentUnavailableView("Select a record", systemImage: sectionIcon(section.key), description: Text("Choose a record to review its details."))
@@ -44,7 +59,7 @@ struct SectionView: View {
                 .refreshable { await store.refresh() }
                 .navigationDestination(for: Int.self) { id in
                     if let currentSection = store.dashboard?.section(section.key), let record = currentSection.items.first(where: { $0.id == id }) {
-                        RecordDetail(section: currentSection, record: record, writable: store.writable) { edit(currentSection, record) }
+                        RecordDetail(section: currentSection, record: record, writable: store.writable, edit: { edit(currentSection, record) })
                     } else { ContentUnavailableView("Record unavailable", systemImage: "exclamationmark.circle") }
                 }
                 .toolbar {
@@ -123,39 +138,100 @@ struct RecordDetail: View {
     let record: Record
     let writable: Bool
     let edit: () -> Void
+    var new: (() -> Void)? = nil
+    var remove: (() -> Void)? = nil
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 17) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(record.label).font(.title.bold())
-                        if section.key == "medications" { StatusBadge(status: record.status) }
-                    }
-                    Spacer()
-                    if writable { Button("Edit", systemImage: "pencil", action: edit).buttonStyle(.borderedProminent) }
-                }
-                if section.key == "medications", record.status == .held { Text("Regimen before hold").font(.headline).foregroundStyle(.orange) }
-                Panel {
-                    VStack(alignment: .leading, spacing: 13) {
-                        ForEach(section.visibleFields, id: \.self) { field in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(section.fields[field] ?? field).font(.caption).foregroundStyle(.secondary)
-                                Text(record.display(field).isEmpty ? "Not recorded" : record.display(field))
-                                    .font(.body).textSelection(.enabled)
-                            }.frame(maxWidth:.infinity,alignment:.leading)
-                            if field != section.visibleFields.last { Divider() }
+        #if os(macOS)
+        VStack(spacing: 0) {
+            header
+                .padding(18)
+                .frame(maxWidth: 750, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .contextMenu {
+                    if writable {
+                        if let new { Button("New", systemImage: "plus", action: new) }
+                        Button("Edit", systemImage: "pencil", action: edit)
+                        if let remove {
+                            Divider()
+                            Button(role: .destructive, action: remove) { Label("Delete", systemImage: "trash") }
                         }
                     }
                 }
-                if section.key == "medications" { Text("Prescription version \(record.version)").font(.caption).foregroundStyle(.secondary) }
-            }.padding(18).frame(maxWidth: 750, alignment: .leading).frame(maxWidth: .infinity)
+            Divider()
+            ScrollView { details }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
+        #else
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header.padding([.horizontal, .top], 18)
+                details
+            }
+        }
+        #endif
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(record.label).font(.title.bold()).fixedSize(horizontal: false, vertical: true)
+            if section.key == "medications" { StatusBadge(status: record.status) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if writable {
+            HStack(spacing: 8) {
+                if let remove {
+                    Button(role: .destructive, action: remove) { Label("Delete", systemImage: "trash") }
+                        .buttonStyle(.bordered).tint(.red)
+                        .help("Delete this record from the profile")
+                }
+                Button("Edit", systemImage: "pencil", action: edit).buttonStyle(.borderedProminent)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top) {
+                title
+                Spacer(minLength: 12)
+                actions
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                title
+                HStack { Spacer(); actions }
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 17) {
+            if section.key == "medications", record.status == .held { Text("Regimen before hold").font(.headline).foregroundStyle(.orange) }
+            Panel {
+                VStack(alignment: .leading, spacing: 13) {
+                    ForEach(section.visibleFields, id: \.self) { field in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(section.fields[field] ?? field).font(.caption).foregroundStyle(.secondary)
+                            Text(record.display(field).isEmpty ? "Not recorded" : record.display(field))
+                                .font(.body).textSelection(.enabled)
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                        if field != section.visibleFields.last { Divider() }
+                    }
+                }
+            }
+            if section.key == "medications" { Text("Prescription version \(record.version)").font(.caption).foregroundStyle(.secondary) }
+        }.padding(18).frame(maxWidth: 750, alignment: .leading).frame(maxWidth: .infinity)
     }
 }
 
 struct SearchView: View {
     let store: AppStore
     let edit: (MedicalSection, Record?) -> Void
+    let remove: (MedicalSection, Record) -> Void
     @State private var query = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -171,8 +247,28 @@ struct SearchView: View {
                                 Text(section.title).font(.headline)
                                 ForEach(matches) { record in
                                     DisclosureGroup {
-                                        RecordDetail(section: section, record: record, writable: store.writable) { edit(section,record) }
-                                    } label: { RecordRow(section: section, record: record) }
+                                        #if os(macOS)
+                                        RecordDetail(section: section, record: record, writable: store.writable,
+                                                     edit: { edit(section, record) }, new: { edit(section, nil) },
+                                                     remove: store.canDelete ? { remove(section, record) } : nil)
+                                        #else
+                                        RecordDetail(section: section, record: record, writable: store.writable, edit: { edit(section, record) })
+                                        #endif
+                                    } label: {
+                                        RecordRow(section: section, record: record)
+                                            #if os(macOS)
+                                            .contextMenu {
+                                                if store.writable {
+                                                    Button("New", systemImage: "plus") { edit(section, nil) }
+                                                    Button("Edit", systemImage: "pencil") { edit(section, record) }
+                                                    if store.canDelete {
+                                                        Divider()
+                                                        Button(role: .destructive) { remove(section, record) } label: { Label("Delete", systemImage: "trash") }
+                                                    }
+                                                }
+                                            }
+                                            #endif
+                                    }
                                     Divider()
                                 }
                             }

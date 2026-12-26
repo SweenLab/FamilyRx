@@ -313,9 +313,10 @@ def dashboard(mid:int,request:Request):
         for key,(title,label,fields) in SECTIONS.items():
             rows=db.execute(f"""SELECT r.* FROM ref_{key} r WHERE member_id=? AND
                 version=(SELECT MAX(v.version) FROM ref_{key} v WHERE v.member_id=r.member_id AND v.id=r.id)
-                ORDER BY label COLLATE NOCASE,id""",(mid,))
+                AND NOT EXISTS (SELECT 1 FROM entry_deletions d WHERE d.member_id=r.member_id AND d.section=? AND d.entry_id=r.id)
+                ORDER BY label COLLATE NOCASE,id""",(mid,key))
             sections.append({"key":key,"title":title,"label":label,"fields":fields,"items":[dict(r) for r in rows]})
-        return {"sections":sections,"options":OPTIONS}
+        return {"sections":sections,"options":OPTIONS,"supports_entry_deletion":True}
 
 class Entry(BaseModel):
     label: str = Field(min_length=1,max_length=500,pattern=r"\S")
@@ -344,7 +345,7 @@ def save_entry(mid:int,kind:str,data:Entry,request:Request):
             version=1
         else:
             current=db.execute(f"SELECT MAX(version) FROM ref_{kind} WHERE member_id=? AND id=?",(mid,rid)).fetchone()[0]
-            if current is None:
+            if current is None or db.execute("SELECT 1 FROM entry_deletions WHERE member_id=? AND section=? AND entry_id=?",(mid,kind,rid)).fetchone():
                 raise HTTPException(404,"Entry not found")
             if current!=data.version:
                 raise HTTPException(409,"This entry changed. Reopen it before editing.")
@@ -353,5 +354,25 @@ def save_entry(mid:int,kind:str,data:Entry,request:Request):
         db.execute(f"INSERT INTO ref_{kind} VALUES("+",".join("?" for _ in vals)+")",vals)
         audit(db,kind+"_saved",uid)
         return {"id":rid,"version":version}
+
+class EntryDeletion(BaseModel):
+    id: int = Field(gt=0, strict=True)
+    version: int = Field(gt=0, strict=True)
+
+@app.post("/api/v1/members/{mid}/dashboard/{kind}/delete")
+def delete_entry(mid:int,kind:str,data:EntryDeletion,request:Request):
+    if kind not in SECTIONS:
+        raise HTTPException(404,"Unknown section")
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        uid=profile_access(db,request,mid,True)
+        current=db.execute(f"SELECT MAX(version) FROM ref_{kind} WHERE member_id=? AND id=?",(mid,data.id)).fetchone()[0]
+        if current is None or db.execute("SELECT 1 FROM entry_deletions WHERE member_id=? AND section=? AND entry_id=?",(mid,kind,data.id)).fetchone():
+            raise HTTPException(404,"Entry not found")
+        if current!=data.version:
+            raise HTTPException(409,"This entry changed. Reopen it before deleting.")
+        db.execute("INSERT INTO entry_deletions(member_id,section,entry_id,version,deleted_at,actor_id) VALUES(?,?,?,?,?,?)",(mid,kind,data.id,current,now(),uid))
+        audit(db,kind+"_deleted",uid)
+        return {"id":data.id,"version":current,"deleted":True}
 
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="frontend")

@@ -61,6 +61,7 @@ public final class APIClient: @unchecked Sendable {
     private struct LogoutResult: Decodable { let signed_out: Bool }
     private struct HealthResult: Decodable { let status: String }
     private struct Query: Encodable { let query: String }
+    private struct DeleteEntry: Encodable { let id: Int; let version: Int }
 
     private func request<T: Decodable>(_ path: String, body: Data? = nil) async throws -> T {
         let url = server.url.appendingPathComponent("api/v1").appendingPathComponent(path)
@@ -110,6 +111,12 @@ public final class APIClient: @unchecked Sendable {
     public func save(memberID: Int, section: String, draft: EntryDraft) async throws -> SaveResult {
         guard ["medications","conditions","allergies","history","devices","providers","pharmacies","contacts","insurance","directives","notes"].contains(section), draft.valid else { throw APIError.validation }
         return try await request("members/\(memberID)/dashboard/\(section)", body: JSONEncoder().encode(draft))
+    }
+    public func delete(memberID: Int, section: String, recordID: Int, version: Int) async throws -> DeleteResult {
+        guard ["medications","conditions","allergies","history","devices","providers","pharmacies","contacts","insurance","directives","notes"].contains(section), memberID > 0, recordID > 0, version > 0 else { throw APIError.validation }
+        let result: DeleteResult = try await request("members/\(memberID)/dashboard/\(section)/delete", body: JSONEncoder().encode(DeleteEntry(id: recordID, version: version)))
+        guard result.deleted, result.id == recordID, result.version == version else { throw APIError.invalidResponse }
+        return result
     }
     public func search(kind: String, query: String) async throws -> [CatalogResult] {
         guard ["rxnorm","ndc","icd10cm"].contains(kind) else { throw APIError.validation }

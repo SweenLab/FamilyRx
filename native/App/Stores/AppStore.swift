@@ -12,6 +12,7 @@ final class AppStore {
     private(set) var dashboard: Dashboard?
     private(set) var busy = false
     private(set) var refreshing = false
+    private(set) var deleting = false
     private(set) var notice: String?
     private(set) var stale = false
     #if os(macOS)
@@ -19,7 +20,8 @@ final class AppStore {
     #endif
 
     var selected: Member? { members.first { $0.id == selectedID } }
-    var writable: Bool { selected?.writable == true && dashboard != nil && !stale && !refreshing }
+    var writable: Bool { selected?.writable == true && dashboard != nil && !stale && !refreshing && !deleting }
+    var canDelete: Bool { writable && dashboard?.supportsEntryDeletion == true }
     var serverURL: String? { client?.server.origin }
     var sessionID: UUID { generation }
 
@@ -74,7 +76,7 @@ final class AppStore {
         client = nil
         generation = UUID(); loadID = UUID()
         account = nil; members = []; selectedID = nil; dashboard = nil
-        busy = false; refreshing = false; notice = nil; stale = false
+        busy = false; refreshing = false; deleting = false; notice = nil; stale = false
         #if os(macOS)
         deviceSignInNotice = nil
         #endif
@@ -149,6 +151,43 @@ final class AppStore {
         } catch {
             if token == generation, error as? APIError == .unauthorized { reset(); notice = "Your session expired. Sign in again." }
             throw error
+        }
+    }
+
+    // A confirmed removal is scoped to the original profile, section, and revision.
+    // Unknown outcomes require a refresh; never retry automatically.
+    func delete(section: String, record: Record, profileID: Int, session: UUID) async {
+        guard generation == session, selectedID == profileID else { return }
+        guard canDelete, let api = client else {
+            notice = "Deletion is not available. Refresh the profile and check the server version."
+            return
+        }
+        guard dashboard?.section(section)?.items.contains(where: { $0.id == record.id && $0.version == record.version }) == true else {
+            notice = "This record has changed. Review the latest version before deleting."
+            return
+        }
+        deleting = true
+        defer { if generation == session { deleting = false } }
+        do {
+            _ = try await api.delete(memberID: profileID, section: section, recordID: record.id, version: record.version)
+        } catch {
+            guard generation == session, selectedID == profileID else { return }
+            if error as? APIError == .unauthorized { reset(); notice = "Your session expired. Sign in again."; return }
+            if error as? APIError == .conflict || error as? APIError == .notFound || error as? APIError == .forbidden {
+                await refresh()
+                if generation == session, selectedID == profileID, !stale {
+                    notice = "The record changed or your access changed. Review the latest records before trying again."
+                }
+            } else {
+                stale = true
+                notice = "Deletion could not be confirmed. Refresh and check the record before trying again."
+            }
+            return
+        }
+        guard generation == session, selectedID == profileID else { return }
+        await refresh()
+        if generation == session, selectedID == profileID, stale {
+            notice = "Record deleted, but the updated list could not be loaded. Refresh before editing again."
         }
     }
 

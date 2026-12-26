@@ -99,6 +99,11 @@ public struct MedicalSection: Decodable, Identifiable, Equatable, Sendable {
 public struct Dashboard: Decodable, Equatable, Sendable {
     public let sections: [MedicalSection]
     public let options: [String: [String]]
+    public let supportsEntryDeletion: Bool?
+    enum CodingKeys: String, CodingKey {
+        case sections, options
+        case supportsEntryDeletion = "supports_entry_deletion"
+    }
     public var visibleSections: [MedicalSection] {
         sections.filter { !["precautions", "accessibility", "hospitals"].contains($0.key) }
     }
@@ -154,6 +159,7 @@ public struct CatalogState: Decodable, Equatable, Sendable {
     public let count: Int
 }
 public struct SaveResult: Decodable, Equatable, Sendable { public let id: Int; public let version: Int }
+public struct DeleteResult: Decodable, Equatable, Sendable { public let id: Int; public let version: Int; public let deleted: Bool }
 
 public struct EntryDraft: Codable, Equatable, Sendable {
     public var label: String

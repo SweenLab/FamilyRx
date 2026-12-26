@@ -73,3 +73,6 @@ The native client is a development preview, not a released medical product. Full
 - Compiler-plugin sandbox nesting failed in the restricted build executor; local builds used `OTHER_SWIFT_FLAGS=-Xfrontend -disable-sandbox` to permit Apple's compiler macros inside the outer managed sandbox. This is a local build-only override; the project and CI keep ordinary settings, and Mac app sandbox entitlements remain active.
 
 The production LXC and backend/web source were not modified.
+
+### Mac v1.3.0 — record actions
+The Mac detail header stays visible while the record scrolls; Edit and Delete sit together. Right-click a record (or its detail header) for New, Edit and Delete; right-click empty list space for New. Search results offer the same actions. Delete requires explicit confirmation naming the record and profile, read/write access, the matching record version and a server advertising `supports_entry_deletion`. Older servers do not show Delete. The server hides the removed entry without erasing its version history; use Edit → status to record a medication as discontinued instead. There is no restore UI in this release. No iPhone deployment or web UI redesign is included.

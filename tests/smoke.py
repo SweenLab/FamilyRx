@@ -90,6 +90,33 @@ if sys.argv[1]=="restored":
     call("auth/login",viewer)
     assert all(s["items"][0]["version"]==2 for s in call(path)["sections"])
     call(path+"/notes",{"label":"Denied","fields":{}},403)
+    current_med = next(s for s in call(path)["sections"] if s["key"]=="medications")["items"][0]
+    assert call(path)["supports_entry_deletion"] is True
+    call(path+"/medications/delete",{"id":current_med["id"],"version":current_med["version"]},403)
+    call(f"members/{first}/dashboard/medications/delete",{"id":1,"version":1},404)
+    call("auth/logout",{})
+    call(path+"/medications/delete",{"id":1,"version":1},401)
+    call("auth/login",creds)
+    entry={"label":"Synthetic removal fixture","fields":{"status":"Active"}}
+    other = call(f"members/{first}/dashboard/medications",entry)
+    created = call(path+"/medications",entry)
+    updated = call(path+"/medications",{**entry,**created,"label":"Updated removal fixture"})
+    call(path+"/medications/delete",created,409)
+    absent = {"id":created["id"]+1000,"version":1}
+    call(path+"/medications/delete",absent,404)
+    call(path+"/medications/delete",{"id":created["id"],"version":0},422)
+    # Wrong section cannot affect a medication with the same local id.
+    call(path+"/notes/delete",updated,404)
+    assert call(path+"/medications/delete",updated)=={**updated,"deleted":True}
+    med_items=lambda p: next(s for s in call(p)["sections"] if s["key"]=="medications")["items"]
+    assert not any(r["id"]==created["id"] for r in med_items(path))
+    assert any(r["id"]==other["id"] for r in med_items(f"members/{first}/dashboard"))
+    call(path+"/medications/delete",updated,404)
+    call(path+"/medications",{**entry,**updated},404)
+    replacement=call(path+"/medications",{"label":"Synthetic replacement","fields":{}})
+    assert replacement["id"]>created["id"]
+    call("auth/logout",{})
+    call("auth/login",viewer)
     import time
     for kind,query in [("rxnorm","metformin"),("icd10cm","diabetes"),("ndc","aspirin")]:
         for attempt in range(90):
